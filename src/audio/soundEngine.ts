@@ -1,8 +1,13 @@
-import { getOptionalAudioPath, type AudioAssetKey } from '../assets/assetManifest';
+import {
+  ASSET_MANIFEST,
+  getOptionalAudioPath,
+  type AudioAssetKey,
+} from '../assets/assetManifest';
 import type { EscalationTier } from '../data/types';
 
 export interface ISoundEngine {
   unlock(): void;
+  preloadFoleySamples(): void;
   setVolume(volume: number, muted: boolean): void;
   playBoxOpen(): void;
   playPackSlap(index: number): void;
@@ -230,8 +235,34 @@ class ProceduralSoundEngine implements ISoundEngine {
     osc.stop(now + opts.duration + 0.04);
   }
 
+  private fetchAndCacheSample(key: AudioAssetKey): void {
+    const path = getOptionalAudioPath(key);
+    if (!path || this.sampleCache.has(key) || this.loadingSamples.has(key)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    this.loadingSamples.add(key);
+    void fetch(path)
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('HTTP error'))))
+      .then((arr) => ctx.decodeAudioData(arr))
+      .then((decoded) => this.sampleCache.set(key, decoded))
+      .catch(() => {})
+      .finally(() => this.loadingSamples.delete(key));
+  }
+
+  preloadFoleySamples(): void {
+    if (!this.canUseAudio()) return;
+    const keys = Object.keys(ASSET_MANIFEST.audioOverrides) as AudioAssetKey[];
+    keys.forEach((key) => {
+      if (getOptionalAudioPath(key)) {
+        this.fetchAndCacheSample(key);
+      }
+    });
+  }
+
   unlock(): void {
     this.ensureContext();
+    this.preloadFoleySamples();
   }
 
   setVolume(volume: number, muted: boolean): void {
@@ -327,19 +358,23 @@ class ProceduralSoundEngine implements ISoundEngine {
     if (!ctx || !this.masterGain || !this.noiseBuffer) return;
 
     const speed = Math.max(0, Math.min(3.5, Math.abs(velocity)));
+    const normSpeed = Math.min(1, speed / 1.45);
+    const foleyEnabled = getOptionalAudioPath('pack_tear_loop') !== null;
+    const foleyTearBuffer = foleyEnabled ? this.sampleCache.get('pack_tear_loop') ?? null : null;
+
     if (!this.tearLoop) {
       const source = ctx.createBufferSource();
-      source.buffer = this.noiseBuffer;
+      source.buffer = foleyTearBuffer ?? this.noiseBuffer;
       source.loop = true;
 
       const highpass = ctx.createBiquadFilter();
       highpass.type = 'highpass';
-      highpass.frequency.value = 1400;
+      highpass.frequency.value = foleyTearBuffer ? 420 : 1400;
 
       const bandpass = ctx.createBiquadFilter();
-      bandpass.type = 'bandpass';
-      bandpass.frequency.value = 2600;
-      bandpass.Q.value = 1.8;
+      bandpass.type = foleyTearBuffer ? 'lowpass' : 'bandpass';
+      bandpass.frequency.value = foleyTearBuffer ? 5200 : 2600;
+      bandpass.Q.value = foleyTearBuffer ? 0.8 : 1.8;
 
       const gain = ctx.createGain();
       gain.gain.value = 0.0001;
@@ -354,24 +389,32 @@ class ProceduralSoundEngine implements ISoundEngine {
     }
 
     const now = ctx.currentTime;
-    const normSpeed = Math.min(1, speed / 1.45);
-    const targetGain = normSpeed > 0.015 ? 0.025 + normSpeed * 0.14 : 0.0001;
-    const centerFreq = 2100 + progress * 1700 + normSpeed * 1200;
+    if (foleyTearBuffer && this.tearLoop.source.buffer === foleyTearBuffer) {
+      const rate = 0.85 + normSpeed * 0.6;
+      const targetGain = normSpeed > 0.015 ? 0.14 + normSpeed * 0.42 : 0.0001;
+      const cutoff = 2800 + progress * 2200 + normSpeed * 2400;
+      this.tearLoop.source.playbackRate.setTargetAtTime(rate, now, 0.04);
+      this.tearLoop.bandpass.frequency.setTargetAtTime(cutoff, now, 0.03);
+      this.tearLoop.gain.gain.setTargetAtTime(targetGain, now, 0.025);
+    } else {
+      const targetGain = normSpeed > 0.015 ? 0.025 + normSpeed * 0.14 : 0.0001;
+      const centerFreq = 2100 + progress * 1700 + normSpeed * 1200;
 
-    this.tearLoop.bandpass.frequency.setTargetAtTime(centerFreq, now, 0.025);
-    this.tearLoop.highpass.frequency.setTargetAtTime(1100 + progress * 900, now, 0.03);
-    this.tearLoop.gain.gain.setTargetAtTime(targetGain, now, 0.02);
+      this.tearLoop.bandpass.frequency.setTargetAtTime(centerFreq, now, 0.025);
+      this.tearLoop.highpass.frequency.setTargetAtTime(1100 + progress * 900, now, 0.03);
+      this.tearLoop.gain.gain.setTargetAtTime(targetGain, now, 0.02);
 
-    // Rapid tactile foil micro-crackles proportional to drag speed
-    if (normSpeed > 0.12 && now - this.lastCrackleTime > 0.045 - normSpeed * 0.024) {
-      this.lastCrackleTime = now;
-      this.playNoiseBurst({
-        duration: 0.018 + Math.random() * 0.016,
-        filterType: 'highpass',
-        freqStart: 3200 + Math.random() * 1900,
-        q: 1.2,
-        gainPeak: 0.055 * normSpeed,
-      });
+      // Rapid tactile foil micro-crackles proportional to drag speed
+      if (normSpeed > 0.12 && now - this.lastCrackleTime > 0.045 - normSpeed * 0.024) {
+        this.lastCrackleTime = now;
+        this.playNoiseBurst({
+          duration: 0.018 + Math.random() * 0.016,
+          filterType: 'highpass',
+          freqStart: 3200 + Math.random() * 1900,
+          q: 1.2,
+          gainPeak: 0.055 * normSpeed,
+        });
+      }
     }
   }
 

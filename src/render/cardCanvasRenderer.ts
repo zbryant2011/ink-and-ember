@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { drawImageCover, requestManifestImage } from '../assets/assetLoader';
+import { ASSET_MANIFEST, type TextureAssetKey } from '../assets/assetManifest';
 import type { CardDefinition, CardFrameTreatment, PackCardInstance, Rarity } from '../data/types';
 
 export const CARD_CANVAS_WIDTH = 1024;
@@ -44,6 +46,8 @@ const RARITY_PALETTE: Record<
 
 const cardFrontCache = new Map<string, THREE.CanvasTexture>();
 const foilMaskCache = new Map<CardFrameTreatment, THREE.CanvasTexture>();
+const liveCanvasRedraws = new Set<() => void>();
+
 let cachedCardBack: THREE.CanvasTexture | null = null;
 let cachedWalnut: THREE.CanvasTexture | null = null;
 let cachedPlaymatColor: THREE.CanvasTexture | null = null;
@@ -53,6 +57,29 @@ let cachedBoxSide: THREE.CanvasTexture | null = null;
 let cachedPackCover: THREE.CanvasTexture | null = null;
 let cachedPackStrip: THREE.CanvasTexture | null = null;
 let cachedCrinkleMap: THREE.CanvasTexture | null = null;
+
+/**
+ * Redraws every cached offscreen CanvasTexture in-place so toggling between
+ * Phase 2 painted assets and Phase 1 greybox procedural rendering is instant.
+ */
+export function refreshAllProceduralAndManifestTextures(): void {
+  liveCanvasRedraws.forEach((redraw) => redraw());
+}
+
+function getCardArtKey(card: CardDefinition): TextureAssetKey | null {
+  return card.artId in ASSET_MANIFEST.textures ? (card.artId as TextureAssetKey) : null;
+}
+
+function getStandardFrameKey(rarity: Rarity): TextureAssetKey {
+  if (rarity === 'common') return 'card_frame_common';
+  if (rarity === 'uncommon') return 'card_frame_uncommon';
+  if (rarity === 'mythic') return 'card_frame_mythic';
+  return 'card_frame_rare';
+}
+
+function registerLiveTexture(redraw: () => void): void {
+  liveCanvasRedraws.add(redraw);
+}
 
 function createCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas');
@@ -749,12 +776,91 @@ function drawRarityGem(
   ctx.restore();
 }
 
-function renderStandardCard(ctx: CanvasRenderingContext2D, card: CardDefinition, isFoil: boolean): void {
+function renderStandardCard(
+  ctx: CanvasRenderingContext2D,
+  card: CardDefinition,
+  isFoil: boolean,
+  onAssetLoad: () => void,
+): void {
   const W = CARD_CANVAS_WIDTH;
   const H = CARD_CANVAS_HEIGHT;
   const pal = RARITY_PALETTE[card.rarity];
 
-  // Outer card stock frame
+  const artKey = getCardArtKey(card);
+  const artImg = artKey ? requestManifestImage(artKey, onAssetLoad) : null;
+  const frameImg = requestManifestImage(getStandardFrameKey(card.rarity), onAssetLoad);
+
+  const artX = 78;
+  const artY = 188;
+  const artW = W - 156;
+  const artH = 650;
+
+  if (frameImg) {
+    // Generous bleed behind flood-filled transparent cutout (x=137..886, y=237..759)
+    const pArtX = 126;
+    const pArtY = 226;
+    const pArtW = 772;
+    const pArtH = 544;
+
+    ctx.fillStyle = '#120D0A';
+    ctx.fillRect(0, 0, W, H);
+    if (artImg) {
+      drawImageCover(ctx, artImg, pArtX, pArtY, pArtW, pArtH, 0.36);
+    } else {
+      drawAlchemicalArt(ctx, card, pArtX, pArtY, pArtW, pArtH, 'standard');
+    }
+    ctx.drawImage(frameImg, 0, 0, W, H);
+
+    // Draw razor-sharp dynamic typography directly onto the frame's native parchment panels
+    ctx.fillStyle = '#1A130E';
+    const titleSize = card.name.length > 24 ? 32 : 40;
+    ctx.font = `700 ${titleSize}px "Cinzel", Georgia, serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(card.name, 124, 150, 700);
+
+    drawEssencePip(ctx, 876, 149, 31, card.essenceCost, false);
+
+    ctx.fillStyle = '#241B14';
+    ctx.font = '600 32px "EB Garamond", Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(card.typeLine, 124, 843, 695);
+    drawRarityGem(ctx, 874, 843, 21, card.rarity);
+
+    ctx.fillStyle = '#1A1410';
+    ctx.font = '400 35px "EB Garamond", Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const afterRulesY = wrapText(ctx, card.rulesText, 152, 944, 720, 46);
+
+    ctx.strokeStyle = 'rgba(130,96,52,0.45)';
+    ctx.lineWidth = 2;
+    const divY = Math.min(1148, afterRulesY + 18);
+    ctx.beginPath();
+    ctx.moveTo(190, divY);
+    ctx.lineTo(834, divY);
+    ctx.stroke();
+
+    ctx.fillStyle = '#4A3828';
+    ctx.font = 'italic 29px "EB Garamond", Georgia, serif';
+    wrapText(ctx, `“${card.flavorText}”`, 152, divY + 22, 720, 38);
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.9)';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = '#E4C892';
+    ctx.font = '600 21px "Cinzel", Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`INK & EMBER · ${card.setNumber}`, 146, 1372);
+    ctx.textAlign = 'right';
+    ctx.fillText(isFoil ? 'GILDED FOIL' : 'STANDARD', 878, 1372);
+    ctx.restore();
+    return;
+  }
+
+  // Phase 1 procedural fallback frame
   const outerGrad = ctx.createLinearGradient(0, 0, W, H);
   outerGrad.addColorStop(0, pal.borderOuter);
   outerGrad.addColorStop(0.32, pal.borderMid);
@@ -764,12 +870,10 @@ function renderStandardCard(ctx: CanvasRenderingContext2D, card: CardDefinition,
   ctx.fillStyle = outerGrad;
   ctx.fillRect(0, 0, W, H);
 
-  // Dark sepia inner frame bevel
   ctx.fillStyle = '#1E1510';
   roundRectPath(ctx, 36, 36, W - 72, H - 72, 28);
   ctx.fill();
 
-  // Warm parchment main plate
   const plateGrad = ctx.createLinearGradient(0, 52, 0, H - 52);
   plateGrad.addColorStop(0, '#E9DEC8');
   plateGrad.addColorStop(0.5, '#EFE5D2');
@@ -779,13 +883,11 @@ function renderStandardCard(ctx: CanvasRenderingContext2D, card: CardDefinition,
   ctx.fill();
   paintPaperGrain(ctx, 48, 48, W - 96, H - 96, 0.045, seedFromString(card.id));
 
-  // Brass pinstripe border
   ctx.strokeStyle = pal.borderMid;
   ctx.lineWidth = 5;
   roundRectPath(ctx, 60, 60, W - 120, H - 120, 18);
   ctx.stroke();
 
-  // Header title bar
   ctx.fillStyle = 'rgba(42,30,23,0.12)';
   roundRectPath(ctx, 76, 78, W - 152, 92, 12);
   ctx.fill();
@@ -793,29 +895,18 @@ function renderStandardCard(ctx: CanvasRenderingContext2D, card: CardDefinition,
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  ctx.fillStyle = '#1A1410';
-  const titleSize = card.name.length > 24 ? 34 : 42;
-  ctx.font = `700 ${titleSize}px "Cinzel", Georgia, serif`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(card.name, 102, 125, W - 295);
-
-  drawEssencePip(ctx, W - 124, 124, 38, card.essenceCost, false);
-
-  // Recessed Art Window
-  const artX = 78;
-  const artY = 188;
-  const artW = W - 156;
-  const artH = 650;
   ctx.fillStyle = '#17110D';
   roundRectPath(ctx, artX - 6, artY - 6, artW + 12, artH + 12, 14);
   ctx.fill();
-  drawAlchemicalArt(ctx, card, artX, artY, artW, artH, 'standard');
+  if (artImg) {
+    drawImageCover(ctx, artImg, artX, artY, artW, artH, 0.36);
+  } else {
+    drawAlchemicalArt(ctx, card, artX, artY, artW, artH, 'standard');
+  }
   ctx.strokeStyle = pal.borderMid;
   ctx.lineWidth = 5;
   ctx.strokeRect(artX, artY, artW, artH);
 
-  // Corner clasps around art window
   const corners = [
     [artX, artY],
     [artX + artW, artY],
@@ -832,13 +923,28 @@ function renderStandardCard(ctx: CanvasRenderingContext2D, card: CardDefinition,
     ctx.stroke();
   });
 
-  // Type line bar + rarity gem
   ctx.fillStyle = 'rgba(42,30,23,0.1)';
   roundRectPath(ctx, 76, 860, W - 152, 74, 10);
   ctx.fill();
   ctx.strokeStyle = pal.borderOuter;
   ctx.lineWidth = 3;
   ctx.stroke();
+
+  ctx.fillStyle = 'rgba(250,245,235,0.72)';
+  roundRectPath(ctx, 78, 954, W - 156, 360, 12);
+  ctx.fill();
+  ctx.strokeStyle = pal.borderMid;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#1A1410';
+  const titleSize = card.name.length > 24 ? 34 : 42;
+  ctx.font = `700 ${titleSize}px "Cinzel", Georgia, serif`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(card.name, 102, 125, W - 295);
+
+  drawEssencePip(ctx, W - 124, 124, 38, card.essenceCost, false);
 
   ctx.fillStyle = '#241B14';
   ctx.font = '600 33px "EB Garamond", Georgia, serif';
@@ -847,21 +953,12 @@ function renderStandardCard(ctx: CanvasRenderingContext2D, card: CardDefinition,
   ctx.fillText(card.typeLine, 102, 898, W - 265);
   drawRarityGem(ctx, W - 122, 897, 22, card.rarity);
 
-  // Rules & Flavor text box
-  ctx.fillStyle = 'rgba(250,245,235,0.72)';
-  roundRectPath(ctx, 78, 954, W - 156, 360, 12);
-  ctx.fill();
-  ctx.strokeStyle = pal.borderMid;
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-
   ctx.fillStyle = '#1A1614';
   ctx.font = '400 36px "EB Garamond", Georgia, serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   const afterRulesY = wrapText(ctx, card.rulesText, 112, 994, W - 224, 48);
 
-  // Divider flourish
   ctx.strokeStyle = 'rgba(130,96,52,0.45)';
   ctx.lineWidth = 2;
   const divY = Math.min(1188, afterRulesY + 20);
@@ -874,7 +971,6 @@ function renderStandardCard(ctx: CanvasRenderingContext2D, card: CardDefinition,
   ctx.font = 'italic 30px "EB Garamond", Georgia, serif';
   wrapText(ctx, `“${card.flavorText}”`, 112, divY + 26, W - 224, 40);
 
-  // Footer
   ctx.fillStyle = '#534131';
   ctx.font = '600 22px "Cinzel", Georgia, serif';
   ctx.textAlign = 'left';
@@ -883,13 +979,25 @@ function renderStandardCard(ctx: CanvasRenderingContext2D, card: CardDefinition,
   ctx.fillText(isFoil ? 'GILDED FOIL' : 'STANDARD', W - 84, H - 80);
 }
 
-function renderBorderlessCard(ctx: CanvasRenderingContext2D, card: CardDefinition, isFoil: boolean): void {
+function renderBorderlessCard(
+  ctx: CanvasRenderingContext2D,
+  card: CardDefinition,
+  isFoil: boolean,
+  onAssetLoad: () => void,
+): void {
   const W = CARD_CANVAS_WIDTH;
   const H = CARD_CANVAS_HEIGHT;
   const pal = RARITY_PALETTE[card.rarity];
 
+  const artKey = getCardArtKey(card);
+  const artImg = artKey ? requestManifestImage(artKey, onAssetLoad) : null;
+
   // Edge-to-edge full-bleed art
-  drawAlchemicalArt(ctx, card, 0, 0, W, H, 'borderless');
+  if (artImg) {
+    drawImageCover(ctx, artImg, 0, 0, W, H, 0.42);
+  } else {
+    drawAlchemicalArt(ctx, card, 0, 0, W, H, 'borderless');
+  }
 
   // Top feathered dark scrim for legible ivory title
   const topScrim = ctx.createLinearGradient(0, 0, 0, 210);
@@ -966,12 +1074,99 @@ function renderBorderlessCard(ctx: CanvasRenderingContext2D, card: CardDefinitio
   ctx.fillText(isFoil ? 'BORDERLESS · GILDED' : 'BORDERLESS ALT-ART', W - 76, H - 62);
 }
 
-function renderShowcaseCard(ctx: CanvasRenderingContext2D, card: CardDefinition, isFoil: boolean): void {
+function renderShowcaseCard(
+  ctx: CanvasRenderingContext2D,
+  card: CardDefinition,
+  isFoil: boolean,
+  onAssetLoad: () => void,
+): void {
   const W = CARD_CANVAS_WIDTH;
   const H = CARD_CANVAS_HEIGHT;
   const pal = RARITY_PALETTE[card.rarity];
 
-  // Aged illuminated manuscript border stock
+  const artKey = getCardArtKey(card);
+  const artImg = artKey ? requestManifestImage(artKey, onAssetLoad) : null;
+  const showcaseFrameImg = requestManifestImage('card_frame_showcase', onAssetLoad);
+
+  const archX = 112;
+  const archY = 194;
+  const archW = W - 224;
+  const archH = 640;
+
+  if (showcaseFrameImg) {
+    // Generous bleed behind flood-filled gothic arch cutout (x=176..848, y=145..877)
+    const pArchX = 166;
+    const pArchY = 136;
+    const pArchW = 692;
+    const pArchH = 752;
+
+    ctx.fillStyle = '#1D140E';
+    ctx.fillRect(0, 0, W, H);
+    if (artImg) {
+      drawImageCover(ctx, artImg, pArchX, pArchY, pArchW, pArchH, 0.36);
+      ctx.fillStyle = 'rgba(196, 162, 112, 0.10)';
+      ctx.fillRect(pArchX, pArchY, pArchW, pArchH);
+    } else {
+      drawAlchemicalArt(ctx, card, pArchX, pArchY, pArchW, pArchH, 'showcase');
+    }
+
+    ctx.drawImage(showcaseFrameImg, 0, 0, W, H);
+
+    // Archival title on dark-walnut top frieze between corner astrolabe compasses
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.92)';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#F6E5C0';
+    const pTitleSize = card.name.length > 24 ? 30 : 36;
+    ctx.font = `700 ${pTitleSize}px "Cinzel", Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(card.name, 486, 70, 570);
+    ctx.restore();
+    drawEssencePip(ctx, 824, 70, 27, card.essenceCost, true);
+
+    // Native painted parchment lower panel (y=938..1293)
+    ctx.fillStyle = '#241810';
+    ctx.font = '600 31px "EB Garamond", Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(card.typeLine, 166, 970, 630);
+    drawRarityGem(ctx, 834, 970, 20, card.rarity);
+
+    ctx.strokeStyle = 'rgba(52, 34, 20, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(166, 1002);
+    ctx.lineTo(858, 1002);
+    ctx.stroke();
+
+    ctx.fillStyle = '#1B130D';
+    ctx.font = '400 34px "EB Garamond", Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const afterY = wrapText(ctx, card.rulesText, 166, 1020, 692, 44);
+
+    ctx.fillStyle = '#4B3624';
+    ctx.font = 'italic 28px "EB Garamond", Georgia, serif';
+    wrapText(ctx, `“${card.flavorText}”`, 166, Math.min(1176, afterY + 18), 692, 36);
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.92)';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = '#E6CA93';
+    ctx.font = '700 21px "Cinzel", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(
+      isFoil ? `GRIMOIRE SHOWCASE · GILDED · ${card.setNumber}` : `GRIMOIRE SHOWCASE · ${card.setNumber}`,
+      W / 2,
+      1368,
+    );
+    ctx.restore();
+    return;
+  }
+
+  // Phase 1 procedural illuminated manuscript border
   const bg = ctx.createLinearGradient(0, 0, W, H);
   bg.addColorStop(0, '#D9C4A0');
   bg.addColorStop(0.5, '#ECDEC1');
@@ -980,7 +1175,6 @@ function renderShowcaseCard(ctx: CanvasRenderingContext2D, card: CardDefinition,
   ctx.fillRect(0, 0, W, H);
   paintPaperGrain(ctx, 0, 0, W, H, 0.06, seedFromString(card.id) + 5);
 
-  // Sepia ink woodcut double frame + deckled edge accents
   ctx.strokeStyle = '#241812';
   ctx.lineWidth = 10;
   roundRectPath(ctx, 28, 28, W - 56, H - 56, 22);
@@ -994,7 +1188,6 @@ function renderShowcaseCard(ctx: CanvasRenderingContext2D, card: CardDefinition,
   roundRectPath(ctx, 64, 64, W - 128, H - 128, 12);
   ctx.stroke();
 
-  // Botanical ink scrollwork along left & right vertical margins
   ctx.strokeStyle = 'rgba(36,24,18,0.68)';
   ctx.lineWidth = 3;
   [56, W - 56].forEach((mx) => {
@@ -1007,7 +1200,6 @@ function renderShowcaseCard(ctx: CanvasRenderingContext2D, card: CardDefinition,
     }
   });
 
-  // Brass astrolabe corner compasses
   const cornerPts = [
     [72, 72],
     [W - 72, 72],
@@ -1028,11 +1220,6 @@ function renderShowcaseCard(ctx: CanvasRenderingContext2D, card: CardDefinition,
     ctx.fill();
   });
 
-  // Arched woodcut art window
-  const archX = 112;
-  const archY = 194;
-  const archW = W - 224;
-  const archH = 640;
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(archX, archY + archH);
@@ -1042,7 +1229,13 @@ function renderShowcaseCard(ctx: CanvasRenderingContext2D, card: CardDefinition,
   ctx.lineTo(archX + archW, archY + archH);
   ctx.closePath();
   ctx.clip();
-  drawAlchemicalArt(ctx, card, archX, archY, archW, archH, 'showcase');
+  if (artImg) {
+    drawImageCover(ctx, artImg, archX, archY, archW, archH, 0.36);
+    ctx.fillStyle = 'rgba(196, 162, 112, 0.14)';
+    ctx.fillRect(archX, archY, archW, archH);
+  } else {
+    drawAlchemicalArt(ctx, card, archX, archY, archW, archH, 'showcase');
+  }
   ctx.restore();
 
   ctx.strokeStyle = '#241812';
@@ -1056,23 +1249,20 @@ function renderShowcaseCard(ctx: CanvasRenderingContext2D, card: CardDefinition,
   ctx.closePath();
   ctx.stroke();
 
-  // Manuscript banner title
   ctx.fillStyle = '#1E140E';
   const titleSize = card.name.length > 24 ? 33 : 40;
   ctx.font = `700 ${titleSize}px "Cinzel", Georgia, serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(card.name, W / 2 - 22, 130, W - 280);
+  ctx.fillText(card.name, W / 2 - 22, 130, W - 290);
   drawEssencePip(ctx, W - 134, 128, 36, card.essenceCost, false);
 
-  // Ornamental ribbon type line
   ctx.fillStyle = '#2D1E14';
   ctx.font = '600 32px "EB Garamond", Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText(`— ${card.typeLine} —`, W / 2 - 18, 886, W - 280);
+  ctx.fillText(`— ${card.typeLine} —`, W / 2 - 18, 886, W - 290);
   drawRarityGem(ctx, W - 134, 886, 22, card.rarity);
 
-  // Parchment grimoire rules area
   ctx.strokeStyle = '#241812';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -1092,8 +1282,7 @@ function renderShowcaseCard(ctx: CanvasRenderingContext2D, card: CardDefinition,
   ctx.font = 'italic 30px "EB Garamond", Georgia, serif';
   wrapText(ctx, `“${card.flavorText}”`, 126, Math.min(1170, afterY + 26), W - 252, 40);
 
-  // Footer
-  ctx.fillStyle = '#3C2A1C';
+  ctx.fillStyle = '#2C1D12';
   ctx.font = '700 22px "Cinzel", Georgia, serif';
   ctx.textAlign = 'center';
   ctx.fillText(
@@ -1109,15 +1298,22 @@ export function getCardFrontTexture(instance: PackCardInstance): THREE.CanvasTex
   if (cached) return cached;
 
   const [canvas, ctx] = createCanvas(CARD_CANVAS_WIDTH, CARD_CANVAS_HEIGHT);
-  if (instance.frameTreatment === 'borderless') {
-    renderBorderlessCard(ctx, instance.card, instance.isGildedFoil);
-  } else if (instance.frameTreatment === 'showcase') {
-    renderShowcaseCard(ctx, instance.card, instance.isGildedFoil);
-  } else {
-    renderStandardCard(ctx, instance.card, instance.isGildedFoil);
-  }
-
   const tex = finalizeColorTexture(canvas);
+
+  const redraw = () => {
+    ctx.clearRect(0, 0, CARD_CANVAS_WIDTH, CARD_CANVAS_HEIGHT);
+    if (instance.frameTreatment === 'borderless') {
+      renderBorderlessCard(ctx, instance.card, instance.isGildedFoil, redraw);
+    } else if (instance.frameTreatment === 'showcase') {
+      renderShowcaseCard(ctx, instance.card, instance.isGildedFoil, redraw);
+    } else {
+      renderStandardCard(ctx, instance.card, instance.isGildedFoil, redraw);
+    }
+    tex.needsUpdate = true;
+  };
+
+  registerLiveTexture(redraw);
+  redraw();
   cardFrontCache.set(key, tex);
   return tex;
 }
@@ -1133,107 +1329,122 @@ export function getFoilMaskTexture(treatment: CardFrameTreatment): THREE.CanvasT
   const W = CARD_CANVAS_WIDTH;
   const H = CARD_CANVAS_HEIGHT;
   const [canvas, ctx] = createCanvas(W, H);
+  const tex = finalizeDataTexture(canvas);
 
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, W, H);
-
-  if (treatment === 'borderless') {
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 14;
-    roundRectPath(ctx, 26, 26, W - 52, H - 52, 26);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#A8A8A8';
-    ctx.lineWidth = 5;
-    roundRectPath(ctx, 40, 40, W - 80, H - 80, 18);
-    ctx.stroke();
-
-    // Subtle shimmer halo over upper focal art region ONLY (rules scrim stays #000000)
-    const artMask = ctx.createRadialGradient(W * 0.5, H * 0.4, 80, W * 0.5, H * 0.4, 420);
-    artMask.addColorStop(0, 'rgba(205,205,205,0.65)');
-    artMask.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = artMask;
-    ctx.fillRect(60, 180, W - 120, 620);
-
-    // Essence pip & rarity gem
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(W - 102, 108, 42, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(W - 104, 962, 28, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Re-enforce pure black over bottom rules text box
+  const redraw = () => {
     ctx.fillStyle = '#000000';
-    ctx.fillRect(64, 1004, W - 128, 340);
-  } else if (treatment === 'showcase') {
-    // Border filigree & astrolabe corners
-    ctx.strokeStyle = '#DADADA';
-    ctx.lineWidth = 14;
-    roundRectPath(ctx, 48, 48, W - 96, H - 96, 16);
-    ctx.stroke();
+    ctx.fillRect(0, 0, W, H);
 
-    [
-      [72, 72],
-      [W - 72, 72],
-      [72, H - 72],
-      [W - 72, H - 72],
-    ].forEach(([cx, cy]) => {
+    const maskKey: TextureAssetKey | null =
+      treatment === 'showcase'
+        ? 'foil_mask_showcase'
+        : treatment === 'standard'
+          ? 'foil_mask_standard'
+          : null;
+    const maskImg = maskKey ? requestManifestImage(maskKey, redraw) : null;
+
+    if (maskImg) {
+      drawImageCover(ctx, maskImg, 0, 0, W, H);
+      // Strictly re-enforce pure black over rules text region so text never muddies
+      if (treatment === 'showcase') {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(104, 922, W - 208, 392);
+      } else {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(70, 946, W - 140, 376);
+      }
+    } else if (treatment === 'borderless') {
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 14;
+      roundRectPath(ctx, 26, 26, W - 52, H - 52, 26);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#A8A8A8';
+      ctx.lineWidth = 5;
+      roundRectPath(ctx, 40, 40, W - 80, H - 80, 18);
+      ctx.stroke();
+
+      const artMask = ctx.createRadialGradient(W * 0.5, H * 0.4, 80, W * 0.5, H * 0.4, 420);
+      artMask.addColorStop(0, 'rgba(205,205,205,0.65)');
+      artMask.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = artMask;
+      ctx.fillRect(60, 180, W - 120, 620);
+
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath();
-      ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+      ctx.arc(W - 102, 108, 42, 0, Math.PI * 2);
       ctx.fill();
-    });
+      ctx.beginPath();
+      ctx.arc(W - 104, 962, 28, 0, Math.PI * 2);
+      ctx.fill();
 
-    // Subtle shimmer inside arch highlight
-    const archMask = ctx.createRadialGradient(W * 0.5, 510, 40, W * 0.5, 510, 320);
-    archMask.addColorStop(0, 'rgba(180,180,180,0.6)');
-    archMask.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = archMask;
-    ctx.fillRect(120, 210, W - 240, 600);
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(64, 1004, W - 128, 340);
+    } else if (treatment === 'showcase') {
+      ctx.strokeStyle = '#DADADA';
+      ctx.lineWidth = 14;
+      roundRectPath(ctx, 48, 48, W - 96, H - 96, 16);
+      ctx.stroke();
 
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(W - 134, 128, 38, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(W - 134, 886, 26, 0, Math.PI * 2);
-    ctx.fill();
+      [
+        [72, 72],
+        [W - 72, 72],
+        [72, H - 72],
+        [W - 72, H - 72],
+      ].forEach(([cx, cy]) => {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+        ctx.fill();
+      });
 
-    // Strictly pure black over rules text region
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(110, 932, W - 220, 360);
-  } else {
-    // Standard outer metallic border + art window bevel + essence pip + rarity gem
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 44;
-    ctx.strokeRect(18, 18, W - 36, H - 36);
+      const archMask = ctx.createRadialGradient(W * 0.5, 510, 40, W * 0.5, 510, 320);
+      archMask.addColorStop(0, 'rgba(180,180,180,0.6)');
+      archMask.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = archMask;
+      ctx.fillRect(120, 210, W - 240, 600);
 
-    ctx.strokeStyle = '#CCCCCC';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(78, 188, W - 156, 650);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(W - 134, 128, 38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(W - 134, 886, 26, 0, Math.PI * 2);
+      ctx.fill();
 
-    const artMask = ctx.createRadialGradient(W * 0.5, 510, 30, W * 0.5, 510, 310);
-    artMask.addColorStop(0, 'rgba(165,165,165,0.55)');
-    artMask.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = artMask;
-    ctx.fillRect(88, 198, W - 176, 630);
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(110, 932, W - 220, 360);
+    } else {
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 44;
+      ctx.strokeRect(18, 18, W - 36, H - 36);
 
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(W - 124, 124, 40, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(W - 122, 897, 26, 0, Math.PI * 2);
-    ctx.fill();
+      ctx.strokeStyle = '#CCCCCC';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(78, 188, W - 156, 650);
 
-    // Pure black over rules text box
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(72, 948, W - 144, 372);
-  }
+      const artMask = ctx.createRadialGradient(W * 0.5, 510, 30, W * 0.5, 510, 310);
+      artMask.addColorStop(0, 'rgba(165,165,165,0.55)');
+      artMask.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = artMask;
+      ctx.fillRect(88, 198, W - 176, 630);
 
-  const tex = finalizeDataTexture(canvas);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(W - 124, 124, 40, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(W - 122, 897, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(72, 948, W - 144, 372);
+    }
+    tex.needsUpdate = true;
+  };
+
+  registerLiveTexture(redraw);
+  redraw();
   foilMaskCache.set(treatment, tex);
   return tex;
 }
@@ -1243,117 +1454,122 @@ export function getCardBackTexture(): THREE.CanvasTexture {
   const W = CARD_CANVAS_WIDTH;
   const H = CARD_CANVAS_HEIGHT;
   const [canvas, ctx] = createCanvas(W, H);
+  const tex = finalizeColorTexture(canvas);
 
-  // Deep leather backing
-  const bg = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, 760);
-  bg.addColorStop(0, '#362319');
-  bg.addColorStop(0.55, '#20150F');
-  bg.addColorStop(1, '#120C09');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-  paintPaperGrain(ctx, 0, 0, W, H, 0.04, 77);
+  const redraw = () => {
+    const img = requestManifestImage('card_back', redraw);
+    if (img) {
+      drawImageCover(ctx, img, 0, 0, W, H);
+      tex.needsUpdate = true;
+      return;
+    }
 
-  // Brass engraved filigree borders
-  ctx.strokeStyle = '#C89B54';
-  ctx.lineWidth = 10;
-  roundRectPath(ctx, 42, 42, W - 84, H - 84, 34);
-  ctx.stroke();
+    const bg = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, 760);
+    bg.addColorStop(0, '#362319');
+    bg.addColorStop(0.55, '#20150F');
+    bg.addColorStop(1, '#120C09');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    paintPaperGrain(ctx, 0, 0, W, H, 0.04, 77);
 
-  ctx.strokeStyle = 'rgba(227,188,118,0.65)';
-  ctx.lineWidth = 3.5;
-  roundRectPath(ctx, 68, 68, W - 136, H - 136, 24);
-  ctx.stroke();
-
-  // Symmetrical diamond lattice lines
-  ctx.strokeStyle = 'rgba(200,155,84,0.16)';
-  ctx.lineWidth = 2;
-  for (let i = -4; i <= 10; i++) {
-    ctx.beginPath();
-    ctx.moveTo(80, i * 160);
-    ctx.lineTo(W - 80, i * 160 + 520);
+    ctx.strokeStyle = '#C89B54';
+    ctx.lineWidth = 10;
+    roundRectPath(ctx, 42, 42, W - 84, H - 84, 34);
     ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(W - 80, i * 160);
-    ctx.lineTo(80, i * 160 + 520);
+
+    ctx.strokeStyle = 'rgba(227,188,118,0.65)';
+    ctx.lineWidth = 3.5;
+    roundRectPath(ctx, 68, 68, W - 136, H - 136, 24);
     ctx.stroke();
-  }
 
-  // Central medallion crest: Quill + Hearth Ember
-  const cx = W / 2;
-  const cy = H / 2;
-  const halo = ctx.createRadialGradient(cx, cy, 24, cx, cy, 300);
-  halo.addColorStop(0, 'rgba(224,109,43,0.42)');
-  halo.addColorStop(0.55, 'rgba(200,155,84,0.18)');
-  halo.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = halo;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 300, 0, Math.PI * 2);
-  ctx.fill();
+    ctx.strokeStyle = 'rgba(200,155,84,0.16)';
+    ctx.lineWidth = 2;
+    for (let i = -4; i <= 10; i++) {
+      ctx.beginPath();
+      ctx.moveTo(80, i * 160);
+      ctx.lineTo(W - 80, i * 160 + 520);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(W - 80, i * 160);
+      ctx.lineTo(80, i * 160 + 520);
+      ctx.stroke();
+    }
 
-  ctx.strokeStyle = '#D9B166';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 224, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 198, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Stylized ember flame inside crest
-  const flame = ctx.createRadialGradient(cx, cy + 16, 12, cx, cy, 150);
-  flame.addColorStop(0, '#FFF1BE');
-  flame.addColorStop(0.5, '#E47B31');
-  flame.addColorStop(1, '#8E2B14');
-  ctx.fillStyle = flame;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - 135);
-  ctx.bezierCurveTo(cx + 95, cy - 35, cx + 82, cy + 105, cx, cy + 128);
-  ctx.bezierCurveTo(cx - 82, cy + 105, cx - 95, cy - 35, cx, cy - 135);
-  ctx.fill();
-  ctx.strokeStyle = '#F3D28A';
-  ctx.lineWidth = 4;
-  ctx.stroke();
-
-  // Stylized vertical quill nib crossing ember
-  ctx.strokeStyle = '#EDE3CF';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - 165);
-  ctx.lineTo(cx, cy + 150);
-  ctx.stroke();
-
-  // Corner stars
-  [
-    [122, 122],
-    [W - 122, 122],
-    [122, H - 122],
-    [W - 122, H - 122],
-  ].forEach(([sx, sy]) => {
-    ctx.fillStyle = '#D9B166';
+    const cx = W / 2;
+    const cy = H / 2;
+    const halo = ctx.createRadialGradient(cx, cy, 24, cx, cy, 300);
+    halo.addColorStop(0, 'rgba(224,109,43,0.42)');
+    halo.addColorStop(0.55, 'rgba(200,155,84,0.18)');
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.moveTo(sx, sy - 22);
-    ctx.lineTo(sx + 8, sy - 8);
-    ctx.lineTo(sx + 22, sy);
-    ctx.lineTo(sx + 8, sy + 8);
-    ctx.lineTo(sx, sy + 22);
-    ctx.lineTo(sx - 8, sy + 8);
-    ctx.lineTo(sx - 22, sy);
-    ctx.lineTo(sx - 8, sy - 8);
-    ctx.closePath();
+    ctx.arc(cx, cy, 300, 0, Math.PI * 2);
     ctx.fill();
-  });
 
-  // Top & bottom subtle titles
-  ctx.fillStyle = 'rgba(230,190,120,0.88)';
-  ctx.font = '700 40px "Cinzel", Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('INK & EMBER', cx, 198);
-  ctx.font = '600 24px "Cinzel", Georgia, serif';
-  ctx.fillText('ALCHEMY ARCHIVE', cx, H - 196);
+    ctx.strokeStyle = '#D9B166';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 224, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 198, 0, Math.PI * 2);
+    ctx.stroke();
 
-  cachedCardBack = finalizeColorTexture(canvas);
+    const flame = ctx.createRadialGradient(cx, cy + 16, 12, cx, cy, 150);
+    flame.addColorStop(0, '#FFF1BE');
+    flame.addColorStop(0.5, '#E47B31');
+    flame.addColorStop(1, '#8E2B14');
+    ctx.fillStyle = flame;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 135);
+    ctx.bezierCurveTo(cx + 95, cy - 35, cx + 82, cy + 105, cx, cy + 128);
+    ctx.bezierCurveTo(cx - 82, cy + 105, cx - 95, cy - 35, cx, cy - 135);
+    ctx.fill();
+    ctx.strokeStyle = '#F3D28A';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#EDE3CF';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 165);
+    ctx.lineTo(cx, cy + 150);
+    ctx.stroke();
+
+    [
+      [122, 122],
+      [W - 122, 122],
+      [122, H - 122],
+      [W - 122, H - 122],
+    ].forEach(([sx, sy]) => {
+      ctx.fillStyle = '#D9B166';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 22);
+      ctx.lineTo(sx + 8, sy - 8);
+      ctx.lineTo(sx + 22, sy);
+      ctx.lineTo(sx + 8, sy + 8);
+      ctx.lineTo(sx, sy + 22);
+      ctx.lineTo(sx - 8, sy + 8);
+      ctx.lineTo(sx - 22, sy);
+      ctx.lineTo(sx - 8, sy - 8);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    ctx.fillStyle = 'rgba(230,190,120,0.88)';
+    ctx.font = '700 40px "Cinzel", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('INK & EMBER', cx, 198);
+    ctx.font = '600 24px "Cinzel", Georgia, serif';
+    ctx.fillText('ALCHEMY ARCHIVE', cx, H - 196);
+    tex.needsUpdate = true;
+  };
+
+  registerLiveTexture(redraw);
+  redraw();
+  cachedCardBack = tex;
   return cachedCardBack;
 }
 
@@ -1388,55 +1604,67 @@ export function getPlaymatTextures(): { color: THREE.CanvasTexture; bump: THREE.
   if (cachedPlaymatColor && cachedPlaymatBump) {
     return { color: cachedPlaymatColor, bump: cachedPlaymatBump };
   }
-  const W = 1024;
-  const H = 576;
+  const W = 2048;
+  const H = 1152;
   const [cc, cctx] = createCanvas(W, H);
-  const [bc, bctx] = createCanvas(W, H);
+  const [bc, bctx] = createCanvas(1024, 576);
+  const colorTex = finalizeColorTexture(cc);
 
-  // Dark woven leather/linen tavern mat with warm low-contrast center
-  const grad = cctx.createRadialGradient(W * 0.5, H * 0.48, 80, W * 0.5, H * 0.5, W * 0.62);
-  grad.addColorStop(0, '#2B3831'); // Deep muted botanical leather center
-  grad.addColorStop(0.58, '#1E2723');
-  grad.addColorStop(1, '#141917');
-  cctx.fillStyle = grad;
-  cctx.fillRect(0, 0, W, H);
+  const redrawColor = () => {
+    const img = requestManifestImage('table_playmat', redrawColor);
+    if (img) {
+      drawImageCover(cctx, img, 0, 0, W, H);
+      colorTex.needsUpdate = true;
+      return;
+    }
+
+    const grad = cctx.createRadialGradient(W * 0.5, H * 0.48, 160, W * 0.5, H * 0.5, W * 0.62);
+    grad.addColorStop(0, '#2B3831');
+    grad.addColorStop(0.58, '#1E2723');
+    grad.addColorStop(1, '#141917');
+    cctx.fillStyle = grad;
+    cctx.fillRect(0, 0, W, H);
+
+    for (let y = 0; y < H; y += 12) {
+      cctx.fillStyle = y % 24 === 0 ? 'rgba(255,255,255,0.014)' : 'rgba(0,0,0,0.018)';
+      cctx.fillRect(0, y, W, 4);
+    }
+
+    cctx.strokeStyle = 'rgba(200,155,84,0.38)';
+    cctx.lineWidth = 6;
+    cctx.setLineDash([24, 16]);
+    roundRectPath(cctx, 44, 44, W - 88, H - 88, 48);
+    cctx.stroke();
+    cctx.setLineDash([]);
+
+    const wx = 256;
+    const wy = H - 216;
+    cctx.strokeStyle = 'rgba(200,155,84,0.12)';
+    cctx.lineWidth = 4;
+    cctx.beginPath();
+    cctx.arc(wx, wy, 112, 0, Math.PI * 2);
+    cctx.stroke();
+    cctx.beginPath();
+    cctx.arc(wx, wy, 72, 0, Math.PI * 2);
+    cctx.stroke();
+    colorTex.needsUpdate = true;
+  };
+
+  registerLiveTexture(redrawColor);
+  redrawColor();
 
   bctx.fillStyle = '#808080';
-  bctx.fillRect(0, 0, W, H);
-
-  // Subtle woven linen bump pattern
-  for (let y = 0; y < H; y += 6) {
+  bctx.fillRect(0, 0, 1024, 576);
+  for (let y = 0; y < 576; y += 6) {
     bctx.fillStyle = y % 12 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
-    bctx.fillRect(0, y, W, 2);
-    cctx.fillStyle = y % 12 === 0 ? 'rgba(255,255,255,0.014)' : 'rgba(0,0,0,0.018)';
-    cctx.fillRect(0, y, W, 2);
+    bctx.fillRect(0, y, 1024, 2);
   }
-  for (let x = 0; x < W; x += 6) {
+  for (let x = 0; x < 1024; x += 6) {
     bctx.fillStyle = x % 12 === 0 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)';
-    bctx.fillRect(x, 0, 2, H);
+    bctx.fillRect(x, 0, 2, 576);
   }
 
-  // Faint stitched brass perimeter border
-  cctx.strokeStyle = 'rgba(200,155,84,0.38)';
-  cctx.lineWidth = 3;
-  cctx.setLineDash([12, 8]);
-  roundRectPath(cctx, 22, 22, W - 44, H - 44, 24);
-  cctx.stroke();
-  cctx.setLineDash([]);
-
-  // Faint corner alchemy compass watermark
-  const wx = 128;
-  const wy = H - 108;
-  cctx.strokeStyle = 'rgba(200,155,84,0.12)';
-  cctx.lineWidth = 2;
-  cctx.beginPath();
-  cctx.arc(wx, wy, 56, 0, Math.PI * 2);
-  cctx.stroke();
-  cctx.beginPath();
-  cctx.arc(wx, wy, 36, 0, Math.PI * 2);
-  cctx.stroke();
-
-  cachedPlaymatColor = finalizeColorTexture(cc);
+  cachedPlaymatColor = colorTex;
   cachedPlaymatBump = finalizeDataTexture(bc);
   return { color: cachedPlaymatColor, bump: cachedPlaymatBump };
 }
@@ -1446,62 +1674,94 @@ export function getBoxLidTexture(): THREE.CanvasTexture {
   const W = 1024;
   const H = 640;
   const [canvas, ctx] = createCanvas(W, H);
+  const tex = finalizeColorTexture(canvas);
 
-  const wood = ctx.createLinearGradient(0, 0, W, H);
-  wood.addColorStop(0, '#3D271A');
-  wood.addColorStop(0.5, '#2B1B12');
-  wood.addColorStop(1, '#1E120C');
-  ctx.fillStyle = wood;
-  ctx.fillRect(0, 0, W, H);
-  paintPaperGrain(ctx, 0, 0, W, H, 0.035, 313);
+  const redraw = () => {
+    const img = requestManifestImage('box_lid', redraw);
+    if (img) {
+      drawImageCover(ctx, img, 0, 0, W, H);
+      // Dynamic razor-sharp gold-leaf typography over the zero-text painted lid
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.88)';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#F5DFB6';
+      ctx.font = '700 54px "Cinzel", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('INK & EMBER', W / 2, H - 102);
 
-  // Brass inlay borders
-  ctx.strokeStyle = '#C89B54';
-  ctx.lineWidth = 10;
-  roundRectPath(ctx, 32, 32, W - 64, H - 64, 24);
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(235,199,130,0.65)';
-  ctx.lineWidth = 3;
-  roundRectPath(ctx, 56, 56, W - 112, H - 112, 14);
-  ctx.stroke();
+      ctx.save();
+      const subBg = ctx.createRadialGradient(W / 2, 98, 20, W / 2, 98, 235);
+      subBg.addColorStop(0, 'rgba(20, 12, 8, 0.72)');
+      subBg.addColorStop(1, 'rgba(20, 12, 8, 0)');
+      ctx.fillStyle = subBg;
+      ctx.fillRect(W / 2 - 240, 74, 480, 48);
+      ctx.restore();
 
-  // Central embossed crest plate
-  const cx = W / 2;
-  const cy = H / 2 - 12;
-  ctx.fillStyle = '#20140D';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 132, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#D9B166';
-  ctx.lineWidth = 6;
-  ctx.stroke();
+      ctx.fillStyle = '#E0BA74';
+      ctx.font = '600 18px "Cinzel", Georgia, serif';
+      ctx.fillText("COLLECTOR'S ARCHIVE · 8 SEALED PACKS", W / 2, 98);
+      ctx.restore();
+      tex.needsUpdate = true;
+      return;
+    }
 
-  // Flame + quill mark
-  const ember = ctx.createRadialGradient(cx, cy, 10, cx, cy, 90);
-  ember.addColorStop(0, '#FFEAB0');
-  ember.addColorStop(0.5, '#E4762C');
-  ember.addColorStop(1, '#7D2212');
-  ctx.fillStyle = ember;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - 82);
-  ctx.bezierCurveTo(cx + 58, cy - 18, cx + 48, cy + 62, cx, cy + 78);
-  ctx.bezierCurveTo(cx - 48, cy + 62, cx - 58, cy - 18, cx, cy - 82);
-  ctx.fill();
-  ctx.strokeStyle = '#F2D089';
-  ctx.lineWidth = 3;
-  ctx.stroke();
+    const wood = ctx.createLinearGradient(0, 0, W, H);
+    wood.addColorStop(0, '#3D271A');
+    wood.addColorStop(0.5, '#2B1B12');
+    wood.addColorStop(1, '#1E120C');
+    ctx.fillStyle = wood;
+    ctx.fillRect(0, 0, W, H);
+    paintPaperGrain(ctx, 0, 0, W, H, 0.035, 313);
 
-  ctx.fillStyle = '#F0DEC0';
-  ctx.font = '700 58px "Cinzel", Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('INK & EMBER', cx, H - 118);
+    ctx.strokeStyle = '#C89B54';
+    ctx.lineWidth = 10;
+    roundRectPath(ctx, 32, 32, W - 64, H - 64, 24);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(235,199,130,0.65)';
+    ctx.lineWidth = 3;
+    roundRectPath(ctx, 56, 56, W - 112, H - 112, 14);
+    ctx.stroke();
 
-  ctx.fillStyle = '#C89B54';
-  ctx.font = '600 22px "Cinzel", Georgia, serif';
-  ctx.fillText("COLLECTOR'S ARCHIVE · 8 SEALED PACKS", cx, 98);
+    const cx = W / 2;
+    const cy = H / 2 - 12;
+    ctx.fillStyle = '#20140D';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 132, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#D9B166';
+    ctx.lineWidth = 6;
+    ctx.stroke();
 
-  cachedBoxLid = finalizeColorTexture(canvas);
+    const ember = ctx.createRadialGradient(cx, cy, 10, cx, cy, 90);
+    ember.addColorStop(0, '#FFEAB0');
+    ember.addColorStop(0.5, '#E4762C');
+    ember.addColorStop(1, '#7D2212');
+    ctx.fillStyle = ember;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 82);
+    ctx.bezierCurveTo(cx + 58, cy - 18, cx + 48, cy + 62, cx, cy + 78);
+    ctx.bezierCurveTo(cx - 48, cy + 62, cx - 58, cy - 18, cx, cy - 82);
+    ctx.fill();
+    ctx.strokeStyle = '#F2D089';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = '#F0DEC0';
+    ctx.font = '700 58px "Cinzel", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('INK & EMBER', cx, H - 118);
+
+    ctx.fillStyle = '#C89B54';
+    ctx.font = '600 22px "Cinzel", Georgia, serif';
+    ctx.fillText("COLLECTOR'S ARCHIVE · 8 SEALED PACKS", cx, 98);
+    tex.needsUpdate = true;
+  };
+
+  registerLiveTexture(redraw);
+  redraw();
+  cachedBoxLid = tex;
   return cachedBoxLid;
 }
 
@@ -1510,19 +1770,95 @@ export function getBoxSideTexture(): THREE.CanvasTexture {
   const W = 512;
   const H = 192;
   const [canvas, ctx] = createCanvas(W, H);
-  ctx.fillStyle = '#2A1B12';
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = '#C89B54';
-  ctx.lineWidth = 6;
-  roundRectPath(ctx, 14, 14, W - 28, H - 28, 10);
-  ctx.stroke();
-  ctx.fillStyle = '#E6C27D';
-  ctx.font = '700 32px "Cinzel", Georgia, serif';
+  const tex = finalizeColorTexture(canvas);
+
+  const redraw = () => {
+    const img = requestManifestImage('box_front', redraw);
+    if (img) {
+      drawImageCover(ctx, img, 0, 0, W, H);
+    } else {
+      ctx.fillStyle = '#2A1B12';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#C89B54';
+      ctx.lineWidth = 6;
+      roundRectPath(ctx, 14, 14, W - 28, H - 28, 10);
+      ctx.stroke();
+    }
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.88)';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#EED08E';
+    ctx.font = '700 32px "Cinzel", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('INK & EMBER', W / 2, H * 0.62);
+    ctx.restore();
+    tex.needsUpdate = true;
+  };
+
+  registerLiveTexture(redraw);
+  redraw();
+  cachedBoxSide = tex;
+  return cachedBoxSide;
+}
+
+let cachedActivePackBody: THREE.CanvasTexture | null = null;
+
+function drawPackTypography(ctx: CanvasRenderingContext2D, centerX: number, H: number): void {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.95)';
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = '#F7E7C8';
+  ctx.font = '700 39px "Cinzel", Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('INK & EMBER', W / 2, H * 0.6);
-  cachedBoxSide = finalizeColorTexture(canvas);
-  return cachedBoxSide;
+  ctx.fillText('INK & EMBER', centerX, 178);
+
+  ctx.fillStyle = '#E2BC74';
+  ctx.font = '600 17px "Cinzel", Georgia, serif';
+  ctx.fillText('BOOSTER FOLIO · 7+ CARDS', centerX, H - 156);
+  ctx.restore();
+}
+
+export function getActivePackBodyTexture(): THREE.CanvasTexture {
+  if (cachedActivePackBody) return cachedActivePackBody;
+  const W = 512;
+  const H = 896;
+  const [canvas, ctx] = createCanvas(W, H);
+  const tex = finalizeColorTexture(canvas);
+
+  const redraw = () => {
+    const img = requestManifestImage('pack_body', redraw);
+    if (img) {
+      // Exact left 0..85.32% slice matches pack_tear_strip.png pixel-for-pixel at seam
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      const sw = Math.round(iw * 0.8532);
+      ctx.drawImage(img, 0, 0, sw, ih, 0, 0, W, H);
+      drawPackTypography(ctx, W * 0.56, H);
+
+      ctx.strokeStyle = 'rgba(242, 206, 126, 0.72)';
+      ctx.setLineDash([12, 10]);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(W - 4, 54);
+      ctx.lineTo(W - 4, H - 54);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      tex.needsUpdate = true;
+      return;
+    }
+
+    // Fallback: reuse procedural full pack drawn shifted cleanly
+    const full = getPackCoverTexture().image as HTMLCanvasElement;
+    ctx.drawImage(full, 0, 0, full.width * 0.875, full.height, 0, 0, W, H);
+    tex.needsUpdate = true;
+  };
+
+  registerLiveTexture(redraw);
+  redraw();
+  cachedActivePackBody = tex;
+  return cachedActivePackBody;
 }
 
 export function getPackCoverTexture(): THREE.CanvasTexture {
@@ -1530,96 +1866,104 @@ export function getPackCoverTexture(): THREE.CanvasTexture {
   const W = 512;
   const H = 896;
   const [canvas, ctx] = createCanvas(W, H);
+  const tex = finalizeColorTexture(canvas);
 
-  // Matte embossed gilded foil-parchment stock
-  const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#4E3928');
-  bg.addColorStop(0.28, '#3B2A1E');
-  bg.addColorStop(0.65, '#2A1D15');
-  bg.addColorStop(1, '#3D2B1F');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-  paintPaperGrain(ctx, 0, 0, W, H, 0.055, 512);
-
-  // Crimped top & bottom metallic seals
-  const drawCrimp = (cy: number, h: number) => {
-    const cg = ctx.createLinearGradient(0, cy, 0, cy + h);
-    cg.addColorStop(0, '#9E773A');
-    cg.addColorStop(0.5, '#D4AC62');
-    cg.addColorStop(1, '#6C4F24');
-    ctx.fillStyle = cg;
-    ctx.fillRect(0, cy, W, h);
-    for (let x = 0; x < W; x += 14) {
-      ctx.fillStyle = x % 28 === 0 ? 'rgba(255,235,190,0.22)' : 'rgba(20,12,6,0.28)';
-      ctx.fillRect(x, cy, 7, h);
+  const redraw = () => {
+    const img = requestManifestImage('pack_body', redraw);
+    if (img) {
+      drawImageCover(ctx, img, 0, 0, W, H);
+      drawPackTypography(ctx, W * 0.47, H);
+      tex.needsUpdate = true;
+      return;
     }
+
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#4E3928');
+    bg.addColorStop(0.28, '#3B2A1E');
+    bg.addColorStop(0.65, '#2A1D15');
+    bg.addColorStop(1, '#3D2B1F');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    paintPaperGrain(ctx, 0, 0, W, H, 0.055, 512);
+
+    const drawCrimp = (cy: number, h: number) => {
+      const cg = ctx.createLinearGradient(0, cy, 0, cy + h);
+      cg.addColorStop(0, '#9E773A');
+      cg.addColorStop(0.5, '#D4AC62');
+      cg.addColorStop(1, '#6C4F24');
+      ctx.fillStyle = cg;
+      ctx.fillRect(0, cy, W, h);
+      for (let x = 0; x < W; x += 14) {
+        ctx.fillStyle = x % 28 === 0 ? 'rgba(255,235,190,0.22)' : 'rgba(20,12,6,0.28)';
+        ctx.fillRect(x, cy, 7, h);
+      }
+    };
+    drawCrimp(0, 62);
+    drawCrimp(H - 62, 62);
+
+    ctx.strokeStyle = 'rgba(235,196,120,0.75)';
+    ctx.setLineDash([12, 10]);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(W - 64, 62);
+    ctx.lineTo(W - 64, H - 62);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.strokeStyle = '#D5AC60';
+    ctx.lineWidth = 6;
+    roundRectPath(ctx, 32, 86, W - 116, H - 172, 18);
+    ctx.stroke();
+
+    const cx = (W - 64) * 0.5;
+    const cy = H * 0.48;
+    const aura = ctx.createRadialGradient(cx, cy, 18, cx, cy, 165);
+    aura.addColorStop(0, 'rgba(232,145,58,0.48)');
+    aura.addColorStop(0.55, 'rgba(200,155,84,0.22)');
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 165, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#E3BB70';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 128, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 104, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const ember = ctx.createRadialGradient(cx, cy + 8, 8, cx, cy, 78);
+    ember.addColorStop(0, '#FFF1BD');
+    ember.addColorStop(0.52, '#E57A30');
+    ember.addColorStop(1, '#7B2112');
+    ctx.fillStyle = ember;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 82);
+    ctx.bezierCurveTo(cx + 58, cy - 18, cx + 48, cy + 62, cx, cy + 78);
+    ctx.bezierCurveTo(cx - 48, cy + 62, cx - 58, cy - 18, cx, cy - 82);
+    ctx.fill();
+    ctx.strokeStyle = '#F3D28A';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = '#F2E3C6';
+    ctx.font = '700 44px "Cinzel", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('INK & EMBER', cx, 182);
+
+    ctx.fillStyle = '#CFA257';
+    ctx.font = '600 18px "Cinzel", Georgia, serif';
+    ctx.fillText('BOOSTER FOLIO · 7+ CARDS', cx, H - 150);
+    tex.needsUpdate = true;
   };
-  drawCrimp(0, 62);
-  drawCrimp(H - 62, 62);
 
-  // Perforated vertical right-edge seam visual
-  ctx.strokeStyle = 'rgba(235,196,120,0.75)';
-  ctx.setLineDash([12, 10]);
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(W - 64, 62);
-  ctx.lineTo(W - 64, H - 62);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Ornate gold-leaf inner frame
-  ctx.strokeStyle = '#D5AC60';
-  ctx.lineWidth = 6;
-  roundRectPath(ctx, 32, 86, W - 116, H - 172, 18);
-  ctx.stroke();
-
-  // Central astrolabe & ember emblem
-  const cx = (W - 64) * 0.5;
-  const cy = H * 0.48;
-  const aura = ctx.createRadialGradient(cx, cy, 18, cx, cy, 165);
-  aura.addColorStop(0, 'rgba(232,145,58,0.48)');
-  aura.addColorStop(0.55, 'rgba(200,155,84,0.22)');
-  aura.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = aura;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 165, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = '#E3BB70';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 128, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 104, 0, Math.PI * 2);
-  ctx.stroke();
-
-  const ember = ctx.createRadialGradient(cx, cy + 8, 8, cx, cy, 78);
-  ember.addColorStop(0, '#FFF1BD');
-  ember.addColorStop(0.52, '#E57A30');
-  ember.addColorStop(1, '#7B2112');
-  ctx.fillStyle = ember;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - 82);
-  ctx.bezierCurveTo(cx + 58, cy - 18, cx + 48, cy + 62, cx, cy + 78);
-  ctx.bezierCurveTo(cx - 48, cy + 62, cx - 58, cy - 18, cx, cy - 82);
-  ctx.fill();
-  ctx.strokeStyle = '#F3D28A';
-  ctx.lineWidth = 3;
-  ctx.stroke();
-
-  // Pack typography
-  ctx.fillStyle = '#F2E3C6';
-  ctx.font = '700 44px "Cinzel", Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('INK & EMBER', cx, 182);
-
-  ctx.fillStyle = '#CFA257';
-  ctx.font = '600 18px "Cinzel", Georgia, serif';
-  ctx.fillText('BOOSTER FOLIO · 7+ CARDS', cx, H - 150);
-
-  cachedPackCover = finalizeColorTexture(canvas);
+  registerLiveTexture(redraw);
+  redraw();
+  cachedPackCover = tex;
   return cachedPackCover;
 }
 
@@ -1628,65 +1972,90 @@ export function getPackStripTexture(): THREE.CanvasTexture {
   const W = 128;
   const H = 896;
   const [canvas, ctx] = createCanvas(W, H);
+  const tex = finalizeColorTexture(canvas);
 
-  const grad = ctx.createLinearGradient(0, 0, W, 0);
-  grad.addColorStop(0, '#A67E3F');
-  grad.addColorStop(0.45, '#E4BE74');
-  grad.addColorStop(1, '#8D6730');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, H);
+  const redraw = () => {
+    const img = requestManifestImage('pack_tear_strip', redraw);
+    if (img) {
+      drawImageCover(ctx, img, 0, 0, W, H);
+      tex.needsUpdate = true;
+      return;
+    }
 
-  // Diagonal pull chevrons inviting downward rip
-  ctx.strokeStyle = 'rgba(42,26,14,0.45)';
-  ctx.lineWidth = 5;
-  for (let y = 96; y < H - 80; y += 72) {
-    ctx.beginPath();
-    ctx.moveTo(28, y);
-    ctx.lineTo(W / 2, y + 26);
-    ctx.lineTo(W - 28, y);
-    ctx.stroke();
-  }
+    const grad = ctx.createLinearGradient(0, 0, W, 0);
+    grad.addColorStop(0, '#A67E3F');
+    grad.addColorStop(0.45, '#E4BE74');
+    grad.addColorStop(1, '#8D6730');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
 
-  // Top crimson-gold pull notch accent
-  ctx.fillStyle = '#8F2D1B';
-  ctx.fillRect(0, 0, W, 76);
-  ctx.fillStyle = '#FCE6AE';
-  ctx.font = '700 22px "Cinzel", Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('▼', W / 2, 40);
+    ctx.strokeStyle = 'rgba(42,26,14,0.45)';
+    ctx.lineWidth = 5;
+    for (let y = 96; y < H - 80; y += 72) {
+      ctx.beginPath();
+      ctx.moveTo(28, y);
+      ctx.lineTo(W / 2, y + 26);
+      ctx.lineTo(W - 28, y);
+      ctx.stroke();
+    }
 
-  cachedPackStrip = finalizeColorTexture(canvas);
+    ctx.fillStyle = '#8F2D1B';
+    ctx.fillRect(0, 0, W, 76);
+    ctx.fillStyle = '#FCE6AE';
+    ctx.font = '700 22px "Cinzel", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('▼', W / 2, 40);
+    tex.needsUpdate = true;
+  };
+
+  registerLiveTexture(redraw);
+  redraw();
+  cachedPackStrip = tex;
   return cachedPackStrip;
 }
 
 export function getCrinkleHeightTexture(): THREE.CanvasTexture {
   if (cachedCrinkleMap) return cachedCrinkleMap;
-  const S = 256;
+  const S = 512;
   const [canvas, ctx] = createCanvas(S, S);
-  const img = ctx.createImageData(S, S);
-  const rng = makeRng(444);
-  for (let y = 0; y < S; y++) {
-    for (let x = 0; x < S; x++) {
-      const idx = (y * S + x) * 4;
-      const nx = (x / S) * Math.PI * 2;
-      const ny = (y / S) * Math.PI * 2;
-      // Seamless multi-frequency foil crinkle height approximation
-      const v =
-        0.5 +
-        0.16 * Math.sin(nx * 3 + Math.cos(ny * 2)) +
-        0.12 * Math.cos(ny * 5 - Math.sin(nx * 4)) +
-        0.09 * Math.sin((nx + ny) * 9) +
-        0.06 * Math.cos((nx * 2 - ny) * 11) +
-        (rng() - 0.5) * 0.08;
-      const byte = Math.max(0, Math.min(255, Math.floor(v * 255)));
-      img.data[idx] = byte;
-      img.data[idx + 1] = byte;
-      img.data[idx + 2] = byte;
-      img.data[idx + 3] = 255;
+  const tex = finalizeDataTexture(canvas, true);
+
+  const redraw = () => {
+    const img = requestManifestImage('pack_crinkle_normal', redraw);
+    if (img) {
+      drawImageCover(ctx, img, 0, 0, S, S);
+      tex.needsUpdate = true;
+      return;
     }
-  }
-  ctx.putImageData(img, 0, 0);
-  cachedCrinkleMap = finalizeDataTexture(canvas, true);
+
+    const imgData = ctx.createImageData(S, S);
+    const rng = makeRng(444);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const idx = (y * S + x) * 4;
+        const nx = (x / S) * Math.PI * 2;
+        const ny = (y / S) * Math.PI * 2;
+        const v =
+          0.5 +
+          0.16 * Math.sin(nx * 3 + Math.cos(ny * 2)) +
+          0.12 * Math.cos(ny * 5 - Math.sin(nx * 4)) +
+          0.09 * Math.sin((nx + ny) * 9) +
+          0.06 * Math.cos((nx * 2 - ny) * 11) +
+          (rng() - 0.5) * 0.08;
+        const byte = Math.max(0, Math.min(255, Math.floor(v * 255)));
+        imgData.data[idx] = byte;
+        imgData.data[idx + 1] = byte;
+        imgData.data[idx + 2] = byte;
+        imgData.data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+    tex.needsUpdate = true;
+  };
+
+  registerLiveTexture(redraw);
+  redraw();
+  cachedCrinkleMap = tex;
   return cachedCrinkleMap;
 }

@@ -1,3 +1,4 @@
+import type { ArtMode, AudioMode } from '../assets/assetManifest';
 import type { EscalationTier } from '../data/types';
 
 export interface TuningConfig {
@@ -12,6 +13,8 @@ export interface TuningConfig {
   doubleHitChance: number;
   masterVolume: number;
   muted: boolean;
+  artMode: ArtMode;
+  audioMode: AudioMode;
 }
 
 export const DEFAULT_TUNING: TuningConfig = {
@@ -26,6 +29,8 @@ export const DEFAULT_TUNING: TuningConfig = {
   doubleHitChance: 0.15,
   masterVolume: 0.75,
   muted: false,
+  artMode: 'phase2',
+  audioMode: 'foley',
 };
 
 export interface EscalationProfile {

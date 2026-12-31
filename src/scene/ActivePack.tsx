@@ -3,9 +3,9 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { soundEngine } from '../audio/soundEngine';
 import {
+  getActivePackBodyTexture,
   getCardBackTexture,
   getCrinkleHeightTexture,
-  getPackCoverTexture,
   getPackStripTexture,
 } from '../render/cardCanvasRenderer';
 import { createFoilWrapperMaterial } from '../shaders/FoilWrapperShader';
@@ -51,7 +51,7 @@ export function ActivePack() {
     dragVelocity: 0,
   });
 
-  const coverTex = useMemo(() => getPackCoverTexture(), []);
+  const coverTex = useMemo(() => getActivePackBodyTexture(), []);
   const stripTex = useMemo(() => getPackStripTexture(), []);
   const crinkleTex = useMemo(() => getCrinkleHeightTexture(), []);
   const cardBackTex = useMemo(() => getCardBackTexture(), []);

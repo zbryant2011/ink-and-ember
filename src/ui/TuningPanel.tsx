@@ -1,6 +1,14 @@
 import { button, folder, Leva, useControls } from 'leva';
+import {
+  setArtMode,
+  setAudioMode,
+  type ArtMode,
+  type AudioMode,
+} from '../assets/assetManifest';
 import { soundEngine } from '../audio/soundEngine';
 import type { DebugPackOverride } from '../data/types';
+import { refreshAllProceduralAndManifestTextures } from '../render/cardCanvasRenderer';
+import { refreshVfxTextures } from '../scene/ParticleLayer';
 import { usePackStore } from '../state/packStore';
 import { DEFAULT_TUNING } from '../state/tuningConfig';
 
@@ -161,6 +169,39 @@ export function TuningPanel({ open }: TuningPanelProps) {
           soundEngine.stopAllLoops();
           usePackStore.getState().forceResetBox();
         }),
+      },
+      { collapsed: false },
+    ),
+    'Phase 2 Assets': folder(
+      {
+        artMode: {
+          label: 'Art Mode',
+          value: DEFAULT_TUNING.artMode as ArtMode,
+          options: {
+            'Phase 2 Painted': 'phase2',
+            'Phase 1 Greybox': 'greybox',
+          },
+          onChange: (v: ArtMode) => {
+            setArtMode(v);
+            usePackStore.getState().updateTuning({ artMode: v });
+            refreshAllProceduralAndManifestTextures();
+            refreshVfxTextures();
+          },
+        },
+        audioMode: {
+          label: 'Audio Mode',
+          value: DEFAULT_TUNING.audioMode as AudioMode,
+          options: {
+            'Phase 2 Foley WAV': 'foley',
+            'Phase 1 Synth': 'synth',
+          },
+          onChange: (v: AudioMode) => {
+            soundEngine.stopAllLoops();
+            setAudioMode(v);
+            usePackStore.getState().updateTuning({ audioMode: v });
+            if (v === 'foley') soundEngine.preloadFoleySamples();
+          },
+        },
       },
       { collapsed: false },
     ),

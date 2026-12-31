@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { drawImageCover, requestManifestImage } from '../assets/assetLoader';
+import type { TextureAssetKey } from '../assets/assetManifest';
 
 interface ParticleRecord {
   active: boolean;
@@ -124,61 +126,84 @@ export function emitTearBurst(x: number, y: number, z: number): void {
   emitEmberSparks(x, y + 0.15, z, 22, '#F3C56B', 0.95);
 }
 
+const vfxRedraws = new Set<() => void>();
+
+export function refreshVfxTextures(): void {
+  vfxRedraws.forEach((fn) => fn());
+}
+
 function makeSoftDotTexture(kind: 'dust' | 'spark' | 'ray'): THREE.CanvasTexture {
-  const size = 128;
+  const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
-  ctx.clearRect(0, 0, size, size);
-
-  if (kind === 'dust') {
-    const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 60);
-    g.addColorStop(0, 'rgba(255,248,232,0.72)');
-    g.addColorStop(0.55, 'rgba(235,216,184,0.28)');
-    g.addColorStop(1, 'rgba(235,216,184,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, size, size);
-  } else if (kind === 'spark') {
-    const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 52);
-    g.addColorStop(0, 'rgba(255,255,240,1)');
-    g.addColorStop(0.35, 'rgba(255,210,120,0.8)');
-    g.addColorStop(1, 'rgba(255,140,40,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(64, 64, 52, 0, Math.PI * 2);
-    ctx.fill();
-    // Subtle 4-point star flare
-    ctx.fillStyle = 'rgba(255,248,220,0.9)';
-    ctx.beginPath();
-    ctx.moveTo(64, 6);
-    ctx.lineTo(70, 58);
-    ctx.lineTo(122, 64);
-    ctx.lineTo(70, 70);
-    ctx.lineTo(64, 122);
-    ctx.lineTo(58, 70);
-    ctx.lineTo(6, 64);
-    ctx.lineTo(58, 58);
-    ctx.closePath();
-    ctx.fill();
-  } else {
-    const g = ctx.createLinearGradient(64, 128, 64, 0);
-    g.addColorStop(0, 'rgba(255,228,160,0.55)');
-    g.addColorStop(0.4, 'rgba(255,180,82,0.22)');
-    g.addColorStop(1, 'rgba(255,160,50,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(54, 128);
-    ctx.lineTo(74, 128);
-    ctx.lineTo(94, 0);
-    ctx.lineTo(34, 0);
-    ctx.closePath();
-    ctx.fill();
-  }
-
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
+
+  const key: TextureAssetKey =
+    kind === 'dust'
+      ? 'vfx_dust_puff'
+      : kind === 'spark'
+        ? 'vfx_ember_spark'
+        : 'vfx_gilded_ray';
+
+  const redraw = () => {
+    ctx.clearRect(0, 0, size, size);
+    const img = requestManifestImage(key, redraw);
+    if (img) {
+      drawImageCover(ctx, img, 0, 0, size, size);
+      tex.needsUpdate = true;
+      return;
+    }
+
+    if (kind === 'dust') {
+      const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 120);
+      g.addColorStop(0, 'rgba(255,248,232,0.72)');
+      g.addColorStop(0.55, 'rgba(235,216,184,0.28)');
+      g.addColorStop(1, 'rgba(235,216,184,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+    } else if (kind === 'spark') {
+      const g = ctx.createRadialGradient(128, 128, 4, 128, 128, 104);
+      g.addColorStop(0, 'rgba(255,255,240,1)');
+      g.addColorStop(0.35, 'rgba(255,210,120,0.8)');
+      g.addColorStop(1, 'rgba(255,140,40,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(128, 128, 104, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,248,220,0.9)';
+      ctx.beginPath();
+      ctx.moveTo(128, 12);
+      ctx.lineTo(140, 116);
+      ctx.lineTo(244, 128);
+      ctx.lineTo(140, 140);
+      ctx.lineTo(128, 244);
+      ctx.lineTo(116, 140);
+      ctx.lineTo(12, 128);
+      ctx.lineTo(116, 116);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      const g = ctx.createLinearGradient(128, 256, 128, 0);
+      g.addColorStop(0, 'rgba(255,228,160,0.55)');
+      g.addColorStop(0.4, 'rgba(255,180,82,0.22)');
+      g.addColorStop(1, 'rgba(255,160,50,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(108, 256);
+      ctx.lineTo(148, 256);
+      ctx.lineTo(188, 0);
+      ctx.lineTo(68, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+    tex.needsUpdate = true;
+  };
+
+  vfxRedraws.add(redraw);
+  redraw();
   return tex;
 }
 
@@ -197,6 +222,7 @@ export function ParticleLayer() {
 
   useEffect(() => {
     return () => {
+      vfxRedraws.clear();
       dustTex.dispose();
       sparkTex.dispose();
       rayTex.dispose();

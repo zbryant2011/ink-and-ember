@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
+import { preloadManifestTextures } from './assets/assetLoader';
 import { soundEngine } from './audio/soundEngine';
 import { ActivePack } from './scene/ActivePack';
 import { BoosterBox } from './scene/BoosterBox';
@@ -49,6 +50,7 @@ export default function App() {
   const toggleTuning = useCallback(() => setTuningOpen((prev) => !prev), []);
 
   useEffect(() => {
+    preloadManifestTextures();
     const unlockAudio = () => soundEngine.unlock();
     const onPointerMove = (e: PointerEvent) => {
       runtimeRefs.pointerNdc[0] = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
