@@ -1,0 +1,71 @@
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'mythic';
+
+export type CardFrameTreatment = 'standard' | 'borderless' | 'showcase';
+
+export type SlotRole =
+  | 'common'
+  | 'uncommon'
+  | 'rare_or_mythic'
+  | 'bonus'
+  | 'double_hit';
+
+export type EscalationTier = 'common' | 'uncommon' | 'rare' | 'mythic_bonus';
+
+export interface CardDefinition {
+  id: string;
+  setNumber: string; // e.g. "001/012"
+  name: string;
+  essenceCost: number;
+  typeLine: string; // e.g. "Reagent — Botanical", "Relic — Brass"
+  rarity: Rarity;
+  rulesText: string; // Short 1-2 line evocative effect
+  flavorText: string; // Italicized tavern/library lore
+  artId: string; // Maps to assetManifest (procedural glyph in Phase 1, PNG in Phase 2)
+  paletteAccent: string; // Hex accent for greybox emblem & subtle card glow
+  supportsShowcase?: boolean;
+  supportsBorderless?: boolean;
+}
+
+export interface PackCardInstance {
+  instanceId: string;
+  card: CardDefinition;
+  slotIndex: number; // 0 = top of face-down stack ... last = bottom climax
+  slotRole: SlotRole;
+  frameTreatment: CardFrameTreatment;
+  isGildedFoil: boolean;
+}
+
+export type DebugPackOverride =
+  | 'none'
+  | 'standard'
+  | 'mythic_climax'
+  | 'borderless_bonus'
+  | 'grimoire_showcase'
+  | 'gilded_foil'
+  | 'double_hit';
+
+export function getCardEscalationTier(instance: PackCardInstance): EscalationTier {
+  const { card, slotRole, frameTreatment, isGildedFoil } = instance;
+  const hasAltFrame = frameTreatment !== 'standard';
+
+  if (
+    card.rarity === 'mythic' ||
+    slotRole === 'double_hit' ||
+    (card.rarity === 'rare' && (hasAltFrame || isGildedFoil))
+  ) {
+    return 'mythic_bonus';
+  }
+
+  if (
+    card.rarity === 'rare' ||
+    (card.rarity === 'uncommon' && (hasAltFrame || isGildedFoil))
+  ) {
+    return 'rare';
+  }
+
+  if (card.rarity === 'uncommon' || isGildedFoil) {
+    return 'uncommon';
+  }
+
+  return 'common';
+}

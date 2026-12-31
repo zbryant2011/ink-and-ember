@@ -1,0 +1,268 @@
+import { useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import { getPlaymatTextures, getWalnutWoodTexture } from '../render/cardCanvasRenderer';
+import { usePackStore } from '../state/packStore';
+import { runtimeRefs } from '../state/runtimeRefs';
+import {
+  applyTraumaShake,
+  computeResponsiveDistance,
+  createTraumaShakeScratch,
+} from './cameraRig';
+import { DROP_ZONE, PACK_STACK_ANCHOR } from './layout';
+
+export function TableStage() {
+  const { camera, size } = useThree();
+  const phase = usePackStore((s) => s.phase);
+  const remainingPacks = usePackStore((s) => s.remainingPacks);
+  const inspectedCardId = usePackStore((s) => s.inspectedCardId);
+  const setInspectedCard = usePackStore((s) => s.setInspectedCard);
+  const dismissFinalSummary = usePackStore((s) => s.dismissFinalSummary);
+
+  const walnutTex = useMemo(() => {
+    const t = getWalnutWoodTexture();
+    t.repeat.set(3, 2);
+    return t;
+  }, []);
+  const playmat = useMemo(() => getPlaymatTextures(), []);
+
+  const dropRingMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const rimLightRef = useRef<THREE.PointLight>(null);
+
+  const baseCamPos = useRef(new THREE.Vector3(0, 11.18, 5.23));
+  const camTargetPos = useRef(new THREE.Vector3(0, 11.18, 5.23));
+  const camTargetLook = useRef(new THREE.Vector3(0, 0.08, 0.05));
+  const currentLook = useRef(new THREE.Vector3(0, 0.08, 0.05));
+  const outPos = useRef(new THREE.Vector3());
+  const outLook = useRef(new THREE.Vector3());
+  const shakeScratch = useRef(createTraumaShakeScratch());
+  const clockRef = useRef(0);
+
+  useFrame((_, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    clockRef.current += dt;
+    const t = clockRef.current;
+
+    const { tuning, phase: curPhase, inspectedCardId: curInspect } = usePackStore.getState();
+    const pitchRad = THREE.MathUtils.degToRad(Math.max(8, Math.min(50, tuning.cameraPitchDeg)));
+
+    // Camera distance & focus targets matching Stage 1..5 dynamic zoom
+    let dist = 12.25;
+    let lookX = 0.0;
+    let lookY = 0.08;
+    let lookZ = 0.05;
+
+    if (tuning.dynamicZoom) {
+      if (curPhase === 'PACK_TEARING') {
+        dist = 9.05;
+        lookX = 0.0;
+        lookY = 0.72;
+        lookZ = 0.25;
+      } else if (curPhase === 'PACK_SUMMARY' && curInspect) {
+        dist = 9.8;
+        lookX = 0.0;
+        lookY = 0.85;
+        lookZ = 0.45;
+      } else if (curPhase === 'CARDS_REVEALING') {
+        dist = 11.7;
+        lookX = -0.35;
+        lookY = 0.1;
+        lookZ = 0.15;
+      }
+    }
+
+    const aspect = size.width / Math.max(1, size.height);
+    const responsiveDist = computeResponsiveDistance(dist, aspect);
+
+    camTargetLook.current.set(lookX, lookY, lookZ);
+    camTargetPos.current.set(
+      lookX,
+      lookY + responsiveDist * Math.cos(pitchRad),
+      lookZ + responsiveDist * Math.sin(pitchRad),
+    );
+
+    const damp = 1 - Math.exp(-dt * 4.5);
+    baseCamPos.current.lerp(camTargetPos.current, damp);
+    currentLook.current.lerp(camTargetLook.current, damp);
+
+    // Trauma-based damped camera shake perpendicular to view ray (no zoom stutter)
+    const trauma = runtimeRefs.cameraTrauma;
+    if (trauma > 0.001) {
+      const roll = applyTraumaShake({
+        basePos: baseCamPos.current,
+        baseLook: currentLook.current,
+        trauma,
+        time: t,
+        outPos: outPos.current,
+        outLook: outLook.current,
+        scratch: shakeScratch.current,
+      });
+      camera.position.copy(outPos.current);
+      camera.lookAt(outLook.current);
+      camera.rotateZ(roll);
+      runtimeRefs.cameraTrauma = Math.max(0, trauma - dt * 2.2);
+    } else {
+      camera.position.copy(baseCamPos.current);
+      camera.lookAt(currentLook.current);
+    }
+
+    // Subtle candlelit rim breathing
+    if (rimLightRef.current) {
+      rimLightRef.current.intensity = 10.5 + Math.sin(t * 2.1) * 0.8 + Math.sin(t * 5.7) * 0.35;
+    }
+
+    // Center drop-zone ring feedback during pack drag
+    if (dropRingMatRef.current) {
+      const isDragging = curPhase === 'PACK_DRAGGING';
+      const targetOpacity = isDragging ? (runtimeRefs.dragInDropZone ? 0.65 : 0.26) : 0;
+      dropRingMatRef.current.opacity = THREE.MathUtils.lerp(
+        dropRingMatRef.current.opacity,
+        targetOpacity,
+        1 - Math.exp(-dt * 12),
+      );
+      dropRingMatRef.current.color.set(runtimeRefs.dragInDropZone ? '#F4C56A' : '#B98D49');
+    }
+  });
+
+  const zoneW = DROP_ZONE.maxX - DROP_ZONE.minX;
+  const zoneD = DROP_ZONE.maxZ - DROP_ZONE.minZ;
+  const zoneCx = (DROP_ZONE.minX + DROP_ZONE.maxX) / 2;
+  const zoneCz = (DROP_ZONE.minZ + DROP_ZONE.maxZ) / 2;
+
+  return (
+    <group>
+      <color attach="background" args={['#140E0A']} />
+      <fog attach="fog" args={['#140E0A', 18, 34]} />
+
+      {/* Warm Cozy Tabletop Alchemy Lighting */}
+      <hemisphereLight args={['#F6DEC0', '#231712', 0.62]} />
+      <directionalLight
+        position={[5.5, 11.5, 4.8]}
+        intensity={2.15}
+        color="#FFE6C4"
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-12}
+        shadow-camera-right={12}
+        shadow-camera-top={9}
+        shadow-camera-bottom={-9}
+        shadow-camera-near={1}
+        shadow-camera-far={28}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.025}
+      />
+      <directionalLight position={[-7.5, 6.5, -3.5]} intensity={0.68} color="#9BB6C9" />
+      <pointLight
+        ref={rimLightRef}
+        position={[1.5, 4.2, -3.8]}
+        intensity={10.5}
+        distance={14}
+        decay={2}
+        color="#F0B168"
+      />
+
+      {/* Oiled walnut tabletop perimeter */}
+      <mesh
+        position={[0, -0.24, 0]}
+        receiveShadow
+        onClick={(e) => {
+          if (inspectedCardId) {
+            e.stopPropagation();
+            setInspectedCard(null);
+          }
+        }}
+      >
+        <boxGeometry args={[26, 0.42, 16]} />
+        <meshStandardMaterial
+          map={walnutTex}
+          roughness={0.58}
+          metalness={0.06}
+          color="#D5C0AA"
+        />
+      </mesh>
+
+      {/* Recessed woven leather & linen playmat */}
+      <mesh
+        position={[0, 0, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        receiveShadow
+        onClick={(e) => {
+          if (inspectedCardId) {
+            e.stopPropagation();
+            setInspectedCard(null);
+          }
+        }}
+      >
+        <planeGeometry args={[14.8, 8.35]} />
+        <meshStandardMaterial
+          map={playmat.color}
+          bumpMap={playmat.bump}
+          bumpScale={0.018}
+          roughness={0.88}
+          metalness={0.04}
+        />
+      </mesh>
+
+      {/* Brass perimeter inlay trim around playmat */}
+      {[
+        { pos: [0, 0.006, -4.19] as [number, number, number], size: [14.92, 0.016, 0.07] as [number, number, number] },
+        { pos: [0, 0.006, 4.19] as [number, number, number], size: [14.92, 0.016, 0.07] as [number, number, number] },
+        { pos: [-7.43, 0.006, 0] as [number, number, number], size: [0.07, 0.016, 8.45] as [number, number, number] },
+        { pos: [7.43, 0.006, 0] as [number, number, number], size: [0.07, 0.016, 8.45] as [number, number, number] },
+      ].map((rail, i) => (
+        <mesh key={i} position={rail.pos} receiveShadow>
+          <boxGeometry args={rail.size} />
+          <meshStandardMaterial color="#B98E4B" roughness={0.34} metalness={0.82} />
+        </mesh>
+      ))}
+
+      {/* Subtle upper-right corner pack tray plate */}
+      <mesh
+        position={[PACK_STACK_ANCHOR[0] + 0.16, 0.006, PACK_STACK_ANCHOR[2] + 0.16]}
+        rotation={[-Math.PI / 2, 0, -0.04]}
+        onClick={(e) => {
+          if (phase === 'PACK_SUMMARY' && remainingPacks === 0) {
+            e.stopPropagation();
+            dismissFinalSummary();
+          }
+        }}
+      >
+        <planeGeometry args={[2.35, 2.85]} />
+        <meshStandardMaterial
+          color={phase === 'PACK_SUMMARY' && remainingPacks === 0 ? '#4B3422' : '#242925'}
+          roughness={0.86}
+          metalness={0.08}
+          transparent
+          opacity={phase === 'PACK_SUMMARY' && remainingPacks === 0 ? 0.55 : 0.0}
+        />
+      </mesh>
+      <mesh
+        position={[PACK_STACK_ANCHOR[0] + 0.16, 0.008, PACK_STACK_ANCHOR[2] + 0.16]}
+        rotation={[-Math.PI / 2, 0, -0.04]}
+      >
+        <ringGeometry args={[1.05, 1.09, 48]} />
+        <meshBasicMaterial
+          color="#C89B54"
+          transparent
+          opacity={phase === 'PACK_SUMMARY' && remainingPacks === 0 ? 0.45 : 0.12}
+          depthWrite={false}
+        />
+      </mesh>
+
+      {/* Center tear drop-zone brass outline (appears during PACK_DRAGGING) */}
+      <mesh
+        position={[zoneCx, 0.012, zoneCz]}
+        rotation={[-Math.PI / 2, 0, 0]}
+      >
+        <ringGeometry args={[Math.min(zoneW, zoneD) * 0.38, Math.min(zoneW, zoneD) * 0.4, 64]} />
+        <meshBasicMaterial
+          ref={dropRingMatRef}
+          color="#C89B54"
+          transparent
+          opacity={0}
+          depthWrite={false}
+        />
+      </mesh>
+    </group>
+  );
+}
