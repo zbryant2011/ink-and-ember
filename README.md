@@ -9,4 +9,6 @@ A tactile 3D **Cozy Tabletop Alchemy** TCG booster box and pack-opening vertical
 
 ## Documentation
 
-- [Phased Implementation Plan](docs/implementation_plan.md) — Full system architecture, FSM, 12-card sample set, Phase 1 greybox breakdown, and Phase 2 Nano Banana 3 asset & Foley manifest.
+- [Asset Plan, Style Bible & 30-Card Cast Blueprint](docs/asset_plan.md) — Sunlit solarpunk-inspired hand-drawn style lock, Opening Screen & tabletop stage assets, Set 01 (30 character-first cards), and copy-paste calibration prompts.
+- [Phased Implementation Plan](docs/implementation_plan.md) — Full system architecture, FSM, Phase 1 greybox breakdown, and Phase 2 shader & Foley integration.
+
