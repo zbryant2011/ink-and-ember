@@ -3,6 +3,7 @@ import { preloadCardArtForPack } from '../assets/assetLoader';
 import { generatePack } from '../data/mockSet';
 import {
   getCardEscalationTier,
+  isSpecialtyPull,
   type DebugPackOverride,
   type EscalationTier,
   type PackCardInstance,
@@ -33,11 +34,7 @@ export const PACKS_PER_BOX = 8;
 
 function buildRevealCallout(id: number, instance: PackCardInstance): RevealCallout {
   const tier = getCardEscalationTier(instance);
-  const isSpecial =
-    tier === 'rare' ||
-    tier === 'mythic_bonus' ||
-    instance.isGildedFoil ||
-    instance.frameTreatment !== 'standard';
+  const isSpecial = isSpecialtyPull(instance);
   if (!isSpecial) {
     const badge = instance.card.rarity === 'uncommon' ? 'UNCOMMON' : 'COMMON';
     return {
@@ -97,6 +94,7 @@ export interface PackStoreState {
   doubleHitRevealed: boolean;
   inspectedCardId: string | null;
   showcasedCardId: string | null;
+  pendingShowcaseCardId: string | null;
   dismissedShowcaseCardIds: string[];
   revealCallout: RevealCallout | null;
   revealCalloutSeq: number;
@@ -157,6 +155,7 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
   doubleHitRevealed: false,
   inspectedCardId: null,
   showcasedCardId: null,
+  pendingShowcaseCardId: null,
   dismissedShowcaseCardIds: [],
   revealCallout: null,
   revealCalloutSeq: 0,
@@ -245,6 +244,7 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
       doubleHitRevealed: false,
       inspectedCardId: null,
       showcasedCardId: null,
+      pendingShowcaseCardId: null,
       dismissedShowcaseCardIds: [],
       revealCallout: null,
       debugOverride: state.stickyOverride ? state.debugOverride : 'none',
@@ -259,8 +259,21 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
   },
 
   commitCardFlip: (instanceId: string) => {
-    const { phase, activeCards, revealedCardIds, doubleHitRevealed, showcasedCardId } = get();
-    if (phase !== 'CARDS_REVEALING' || showcasedCardId !== null) return false;
+    const {
+      phase,
+      activeCards,
+      revealedCardIds,
+      doubleHitRevealed,
+      showcasedCardId,
+      pendingShowcaseCardId,
+    } = get();
+    if (
+      phase !== 'CARDS_REVEALING' ||
+      showcasedCardId !== null ||
+      pendingShowcaseCardId !== null
+    ) {
+      return false;
+    }
     const expectedNext = activeCards[revealedCardIds.length];
     if (!expectedNext || expectedNext.instanceId !== instanceId) return false;
 
@@ -268,6 +281,7 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
       revealedCardIds: [...revealedCardIds, instanceId],
       doubleHitRevealed:
         doubleHitRevealed || expectedNext.slotRole === 'double_hit',
+      pendingShowcaseCardId: isSpecialtyPull(expectedNext) ? instanceId : null,
     });
     useCollectionStore.getState().recordPulledCard(expectedNext);
     return true;
@@ -280,12 +294,15 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
       revealedCardIds,
       landedCardIds,
       showcasedCardId,
+      pendingShowcaseCardId,
+      dismissedShowcaseCardIds,
       revealCalloutSeq,
     } = get();
     if (phase !== 'CARDS_REVEALING') return false;
     if (showcasedCardId !== null) return false;
     if (!revealedCardIds.includes(instanceId)) return false;
     if (landedCardIds.includes(instanceId)) return false;
+    if (dismissedShowcaseCardIds.includes(instanceId)) return false;
 
     const cardInstance = activeCards.find((card) => card.instanceId === instanceId);
     if (!cardInstance) return false;
@@ -295,6 +312,8 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
 
     set({
       showcasedCardId: instanceId,
+      pendingShowcaseCardId:
+        pendingShowcaseCardId === instanceId ? null : pendingShowcaseCardId,
       ...(maybeCallout
         ? { revealCallout: maybeCallout, revealCalloutSeq: nextSeq }
         : {}),
@@ -303,10 +322,17 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
   },
 
   placeShowcasedCard: () => {
-    const { phase, showcasedCardId, dismissedShowcaseCardIds } = get();
+    const {
+      phase,
+      showcasedCardId,
+      pendingShowcaseCardId,
+      dismissedShowcaseCardIds,
+    } = get();
     if (phase !== 'CARDS_REVEALING' || showcasedCardId === null) return false;
     set({
       showcasedCardId: null,
+      pendingShowcaseCardId:
+        pendingShowcaseCardId === showcasedCardId ? null : pendingShowcaseCardId,
       dismissedShowcaseCardIds: dismissedShowcaseCardIds.includes(showcasedCardId)
         ? dismissedShowcaseCardIds
         : [...dismissedShowcaseCardIds, showcasedCardId],
@@ -320,6 +346,8 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
       activeCards,
       revealedCardIds,
       landedCardIds,
+      showcasedCardId,
+      pendingShowcaseCardId,
       dismissedShowcaseCardIds,
       revealCalloutSeq,
     } = get();
@@ -335,13 +363,18 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
     const alreadyAnnounced = dismissedShowcaseCardIds.includes(instanceId);
     const nextSeq = revealCalloutSeq + 1;
     const maybeCallout =
-      !alreadyAnnounced && landedInstance
+      !alreadyAnnounced &&
+      landedInstance &&
+      (showcasedCardId === null || showcasedCardId === instanceId)
         ? buildRevealCallout(nextSeq, landedInstance)
         : null;
 
     set({
       landedCardIds: nextLanded,
       phase: allLanded ? 'PACK_SUMMARY' : 'CARDS_REVEALING',
+      showcasedCardId: showcasedCardId === instanceId ? null : showcasedCardId,
+      pendingShowcaseCardId:
+        pendingShowcaseCardId === instanceId ? null : pendingShowcaseCardId,
       ...(maybeCallout
         ? { revealCallout: maybeCallout, revealCalloutSeq: nextSeq }
         : {}),
@@ -394,6 +427,7 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
       doubleHitRevealed: false,
       inspectedCardId: null,
       showcasedCardId: null,
+      pendingShowcaseCardId: null,
       dismissedShowcaseCardIds: [],
       revealCallout: null,
     });
@@ -416,6 +450,7 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
       doubleHitRevealed: false,
       inspectedCardId: null,
       showcasedCardId: null,
+      pendingShowcaseCardId: null,
       dismissedShowcaseCardIds: [],
       revealCallout: null,
     }));
@@ -438,6 +473,7 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
       doubleHitRevealed: false,
       inspectedCardId: null,
       showcasedCardId: null,
+      pendingShowcaseCardId: null,
       dismissedShowcaseCardIds: [],
       revealCallout: null,
     }));

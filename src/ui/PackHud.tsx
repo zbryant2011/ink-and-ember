@@ -37,6 +37,7 @@ export function PackHud({
   const doubleHitRevealed = usePackStore((s) => s.doubleHitRevealed);
   const inspectedCardId = usePackStore((s) => s.inspectedCardId);
   const showcasedCardId = usePackStore((s) => s.showcasedCardId);
+  const pendingShowcaseCardId = usePackStore((s) => s.pendingShowcaseCardId);
   const revealCallout = usePackStore((s) => s.revealCallout);
   const tuning = usePackStore((s) => s.tuning);
 
@@ -288,6 +289,8 @@ export function PackHud({
         showcasedInstance.frameTreatment,
         showcasedInstance.isGildedFoil,
       )} · Tap anywhere or press Space to place on table`;
+    } else if (pendingShowcaseCardId) {
+      hintPrimary = 'Revealing pull…';
     } else {
       const nextIdx = revealedCardIds.length;
       const total = activeCards.length;

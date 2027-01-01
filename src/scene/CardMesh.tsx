@@ -101,7 +101,7 @@ export function CardMesh({
   const doubleHitRevealed = usePackStore((s) => s.doubleHitRevealed);
   const inspectedCardId = usePackStore((s) => s.inspectedCardId);
   const showcasedCardId = usePackStore((s) => s.showcasedCardId);
-  const dismissedShowcaseCardIds = usePackStore((s) => s.dismissedShowcaseCardIds);
+  const pendingShowcaseCardId = usePackStore((s) => s.pendingShowcaseCardId);
   const commitCardFlip = usePackStore((s) => s.commitCardFlip);
   const enterCardShowcase = usePackStore((s) => s.enterCardShowcase);
   const placeShowcasedCard = usePackStore((s) => s.placeShowcasedCard);
@@ -113,11 +113,11 @@ export function CardMesh({
   const isLanded = landedCardIds.includes(instance.instanceId);
   const isShowcased =
     phase === 'CARDS_REVEALING' && !sweepOut && showcasedCardId === instance.instanceId;
-  const isDismissedFromShowcase = dismissedShowcaseCardIds.includes(instance.instanceId);
   const isTopUnrevealed =
     phase === 'CARDS_REVEALING' &&
     !sweepOut &&
     showcasedCardId === null &&
+    pendingShowcaseCardId === null &&
     revealedCardIds.length === instance.slotIndex;
   const isInspected = phase === 'PACK_SUMMARY' && inspectedCardId === instance.instanceId;
 
@@ -196,7 +196,6 @@ export function CardMesh({
     flipStartRot: new THREE.Vector3(...stackPose.rot),
     startQuat: new THREE.Quaternion(),
     unflippedStartQuat: new THREE.Quaternion(),
-    showcaseEntered: false,
     showcaseBounceT: 1,
     placingActive: false,
     placingT: 0,
@@ -211,6 +210,7 @@ export function CardMesh({
     lastSparkTime: 0,
     escalationActive: false,
   });
+  const activeDragCleanupRef = useRef<(() => void) | null>(null);
 
   const tmpVec = useMemo(() => new THREE.Vector3(), []);
   const tmpTargetPos = useMemo(() => new THREE.Vector3(), []);
@@ -283,43 +283,21 @@ export function CardMesh({
     });
   }, [isRevealed, sweepOut, instance.instanceId, instance.slotIndex, stackPose, tier, profile, tmpEuler]);
 
-  // Begin weighted placement arc down onto the tabletop once user dismisses hero showcase
+  // Stop escalation audio and cancel any active drag cleanly if no longer top unrevealed or unmounting
   useEffect(() => {
-    const st = animRef.current;
-    if (
-      sweepOut ||
-      !isSpecialty ||
-      !st.showcaseEntered ||
-      !isDismissedFromShowcase ||
-      isLanded ||
-      st.placingActive
-    ) {
-      return;
-    }
-    const grp = groupRef.current;
-    if (grp) {
-      st.placeStartPos.copy(grp.position);
-      st.placeStartQuat.copy(grp.quaternion);
-      st.placeStartScale = grp.scale.x;
-    } else {
-      st.placeStartPos.set(0, 5, 2);
-      st.placeStartQuat.copy(camera.quaternion);
-      st.placeStartScale = 1.38;
-    }
-    st.placingActive = true;
-    st.placingT = 0;
-    st.hoverTiltX = 0;
-    st.hoverTiltY = 0;
-    soundEngine.playCardSlide();
-  }, [sweepOut, isSpecialty, isDismissedFromShowcase, isLanded, camera.quaternion]);
-
-  // Stop escalation audio cleanly if no longer top unrevealed or unmounting
-  useEffect(() => {
-    if (!isTopUnrevealed && animRef.current.escalationActive) {
-      animRef.current.escalationActive = false;
-      soundEngine.stopHoldEscalation();
+    if (!isTopUnrevealed) {
+      activeDragCleanupRef.current?.();
+      animRef.current.pressing = false;
+      animRef.current.peeking = false;
+      animRef.current.peekAngle = 0;
+      animRef.current.peekPitch = 0;
+      if (animRef.current.escalationActive) {
+        animRef.current.escalationActive = false;
+        soundEngine.stopHoldEscalation();
+      }
     }
     return () => {
+      activeDragCleanupRef.current?.();
       if (animRef.current.escalationActive) {
         animRef.current.escalationActive = false;
         soundEngine.stopHoldEscalation();
@@ -350,7 +328,13 @@ export function CardMesh({
     if (!grp) return;
 
     const st = animRef.current;
-    const { tuning } = usePackStore.getState();
+    const storeState = usePackStore.getState();
+    const { tuning } = storeState;
+    const curShowcased =
+      storeState.phase === 'CARDS_REVEALING' &&
+      !sweepOut &&
+      storeState.showcasedCardId === instance.instanceId;
+    const curLanded = storeState.landedCardIds.includes(instance.instanceId);
 
     // Sweeping old cards cleanly off left edge when pulling next pack
     if (sweepOut) {
@@ -597,16 +581,16 @@ export function CardMesh({
         if (st.flipT >= 1) {
           st.flipActive = false;
           st.flipCompleted = true;
-          st.showcaseEntered = true;
-          st.showcaseBounceT = 0;
-          runtimeRefs.showcaseLockedUntilMs = performance.now() + 240;
-
-          fireRevealImpactPayoff(
-            [tmpTargetPos.x, tmpTargetPos.y, tmpTargetPos.z],
-            [0, 0.05, 0.2],
-            0,
-          );
-          enterCardShowcase(instance.instanceId);
+          const entered = enterCardShowcase(instance.instanceId);
+          if (entered) {
+            st.showcaseBounceT = 0;
+            runtimeRefs.showcaseLockedUntilMs = performance.now() + 240;
+            fireRevealImpactPayoff(
+              [tmpTargetPos.x, tmpTargetPos.y, tmpTargetPos.z],
+              [0, 0.05, 0.2],
+              0,
+            );
+          }
         }
         return;
       }
@@ -671,8 +655,12 @@ export function CardMesh({
       return;
     }
 
+    if (!st.flipCompleted && !curLanded) {
+      return;
+    }
+
     // Stage B: Hero Hover Showcase floating upright in front of the camera for appreciation
-    if (isShowcased) {
+    if (curShowcased) {
       tmpCamDir.set(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
       tmpCamUp.set(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
       const breathY = Math.sin(tNow * 2.2) * 0.035;
@@ -732,6 +720,25 @@ export function CardMesh({
         emitPeekSpark(grp.position.x, grp.position.y, grp.position.z, profile.glowColor);
       }
       return;
+    }
+
+    // Stage C: Synchronously start weighted placement arc so cards never skip markCardLanded
+    if (
+      storeState.phase === 'CARDS_REVEALING' &&
+      isSpecialty &&
+      st.flipCompleted &&
+      !curShowcased &&
+      !curLanded &&
+      !st.placingActive
+    ) {
+      st.placeStartPos.copy(grp.position);
+      st.placeStartQuat.copy(grp.quaternion);
+      st.placeStartScale = grp.scale.x;
+      st.placingActive = true;
+      st.placingT = 0;
+      st.hoverTiltX = 0;
+      st.hoverTiltY = 0;
+      soundEngine.playCardSlide();
     }
 
     // Stage C: Weighted placement arc gliding down from Hero Hover onto the tabletop spread slot
@@ -889,18 +896,32 @@ export function CardMesh({
         rot: [grp.rotation.x, grp.rotation.y, grp.rotation.z],
       };
     }
-    runtimeRefs.lastCardDealTimeMs = performance.now();
-    commitCardFlip(instance.instanceId);
+    const committed = commitCardFlip(instance.instanceId);
+    if (committed) {
+      runtimeRefs.lastCardDealTimeMs = performance.now();
+    } else {
+      delete runtimeRefs.peekOriginByCardId[instance.instanceId];
+    }
   };
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     if (sweepOut) return;
     if (isTopUnrevealed) {
+      const storeState = usePackStore.getState();
+      const canFlipNow =
+        !sweepOut &&
+        storeState.phase === 'CARDS_REVEALING' &&
+        storeState.showcasedCardId === null &&
+        storeState.pendingShowcaseCardId === null &&
+        storeState.revealedCardIds.length === instance.slotIndex;
+      if (!canFlipNow || activeDragCleanupRef.current !== null) return;
+
       e.stopPropagation();
       soundEngine.unlock();
       soundEngine.playCardPress(tier);
       triggerHaptic(8);
 
+      const pointerId = e.pointerId;
       const startX = e.clientX;
       const startY = e.clientY;
       const startMs = performance.now();
@@ -915,7 +936,37 @@ export function CardMesh({
       st.lastVelUpdateMs = startMs;
       st.peekPitch = 0;
 
+      const cleanup = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        if (activeDragCleanupRef.current === cleanup) {
+          activeDragCleanupRef.current = null;
+        }
+        document.body.style.cursor = '';
+        st.pressing = false;
+      };
+
       const onMove = (mv: PointerEvent) => {
+        if (mv.pointerId !== pointerId) return;
+        const curState = usePackStore.getState();
+        const stillCanFlip =
+          curState.phase === 'CARDS_REVEALING' &&
+          curState.showcasedCardId === null &&
+          curState.pendingShowcaseCardId === null &&
+          curState.revealedCardIds.length === instance.slotIndex;
+        if (!stillCanFlip) {
+          cleanup();
+          st.peeking = false;
+          st.peekAngle = 0;
+          st.peekPitch = 0;
+          if (st.escalationActive) {
+            st.escalationActive = false;
+            soundEngine.stopHoldEscalation();
+          }
+          return;
+        }
+
         const dx = mv.clientX - startX;
         const dy = mv.clientY - startY;
         const dist = Math.hypot(dx, dy);
@@ -955,11 +1006,8 @@ export function CardMesh({
       };
 
       const onUp = (up: PointerEvent) => {
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('pointercancel', onUp);
-        document.body.style.cursor = '';
-        st.pressing = false;
+        if (up.pointerId !== pointerId) return;
+        cleanup();
 
         const now = performance.now();
         const dist = Math.hypot(up.clientX - startX, up.clientY - startY);
@@ -990,6 +1038,7 @@ export function CardMesh({
         }
       };
 
+      activeDragCleanupRef.current = cleanup;
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
       window.addEventListener('pointercancel', onUp);
