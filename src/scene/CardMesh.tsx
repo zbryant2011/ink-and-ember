@@ -133,7 +133,9 @@ export function CardMesh({
 
   const tmpVec = useMemo(() => new THREE.Vector3(), []);
   const tmpCamDir = useMemo(() => new THREE.Vector3(), []);
+  const tmpCamRight = useMemo(() => new THREE.Vector3(), []);
   const tmpQuat = useMemo(() => new THREE.Quaternion(), []);
+  const tmpTiltQuat = useMemo(() => new THREE.Quaternion(), []);
   const tmpEuler = useMemo(() => new THREE.Euler(0, 0, 0, 'XYZ'), []);
 
   // Ensure initial pose snaps cleanly to the face-down stack (or spread when sweeping out)
@@ -191,6 +193,11 @@ export function CardMesh({
       }
     };
   }, [isTopUnrevealed]);
+
+  useEffect(() => {
+    animRef.current.hoverTiltX = 0;
+    animRef.current.hoverTiltY = 0;
+  }, [isInspected]);
 
   useEffect(() => {
     if (hovered && (isTopUnrevealed || (phase === 'PACK_SUMMARY' && isLanded))) {
@@ -415,23 +422,36 @@ export function CardMesh({
 
     const damp = 1 - Math.exp(-dt * 10);
     if (isInspected) {
-      // Lift smoothly toward camera in hero inspect pose
+      // Lift smoothly toward camera in hero inspect pose, following horizontal swipe drags live
+      const draggingInspect = runtimeRefs.inspectDragging;
+      const dragNorm = draggingInspect ? runtimeRefs.inspectDragOffsetX : 0;
       tmpCamDir.set(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-      tmpVec.copy(camera.position).addScaledVector(tmpCamDir, 4.9);
-      grp.position.lerp(tmpVec, damp);
+      tmpCamRight.set(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+      tmpVec
+        .copy(camera.position)
+        .addScaledVector(tmpCamDir, 4.9)
+        .addScaledVector(tmpCamRight, dragNorm * 1.45);
+      const inspectDamp = 1 - Math.exp(-dt * (draggingInspect ? 24 : 12.5));
+      grp.position.lerp(tmpVec, inspectDamp);
 
       tmpQuat.copy(camera.quaternion);
-      tmpEuler.set(st.hoverTiltX * 0.34, st.hoverTiltY * 0.34, 0, 'XYZ');
-      const tiltQuat = new THREE.Quaternion().setFromEuler(tmpEuler);
-      tmpQuat.multiply(tiltQuat);
-      grp.quaternion.slerp(tmpQuat, damp);
+      const tiltX = draggingInspect ? 0 : st.hoverTiltX * 0.34;
+      const tiltY = draggingInspect ? dragNorm * 0.28 : st.hoverTiltY * 0.34;
+      const tiltZ = draggingInspect ? -dragNorm * 0.1 : 0;
+      tmpEuler.set(tiltX, tiltY, tiltZ, 'XYZ');
+      tmpTiltQuat.setFromEuler(tmpEuler);
+      tmpQuat.multiply(tmpTiltQuat);
+      grp.quaternion.slerp(tmpQuat, inspectDamp);
 
-      grp.scale.lerp(tmpVec.set(1.38, 1.38, 1.38), damp);
-      frontMat.uniforms.uTilt.value.set(st.hoverTiltY * 1.15, st.hoverTiltX * 1.15);
+      grp.scale.lerp(tmpVec.set(1.38, 1.38, 1.38), inspectDamp);
+      frontMat.uniforms.uTilt.value.set(
+        draggingInspect ? dragNorm * 1.1 : st.hoverTiltY * 1.15,
+        draggingInspect ? 0 : st.hoverTiltX * 1.15,
+      );
       frontMat.uniforms.uGlowIntensity.value = THREE.MathUtils.lerp(
         frontMat.uniforms.uGlowIntensity.value,
         instance.isGildedFoil || tier === 'mythic_bonus' ? 0.38 : 0.1,
-        damp,
+        inspectDamp,
       );
     } else {
       const hoverLift = hovered && phase === 'PACK_SUMMARY' ? 0.14 : 0;
@@ -591,6 +611,7 @@ export function CardMesh({
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     if (sweepOut) return;
     if (phase === 'PACK_SUMMARY' && isLanded) {
+      if (performance.now() < runtimeRefs.suppressInspectClickUntilMs) return;
       e.stopPropagation();
       soundEngine.unlock();
       if (isInspected) {

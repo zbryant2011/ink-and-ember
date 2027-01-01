@@ -12,6 +12,7 @@ export function PackStack() {
   const { camera, gl } = useThree();
   const phase = usePackStore((s) => s.phase);
   const remainingPacks = usePackStore((s) => s.remainingPacks);
+  const inspectedCardId = usePackStore((s) => s.inspectedCardId);
   const startPackDrag = usePackStore((s) => s.startPackDrag);
   const cancelPackDrag = usePackStore((s) => s.cancelPackDrag);
   const commitPackToCenter = usePackStore((s) => s.commitPackToCenter);
@@ -46,6 +47,7 @@ export function PackStack() {
 
   const canInteract =
     remainingPacks > 0 &&
+    inspectedCardId === null &&
     (phase === 'STACK_READY' || phase === 'PACK_SUMMARY');
 
   useEffect(() => {

@@ -50,6 +50,7 @@ export interface PackStoreState {
   commitCardFlip: (instanceId: string) => boolean;
   markCardLanded: (instanceId: string) => boolean;
   setInspectedCard: (instanceId: string | null) => boolean;
+  stepInspectedCard: (delta: 1 | -1) => boolean;
   dismissFinalSummary: () => boolean;
   resetBox: () => boolean;
   forceResetBox: () => void;
@@ -59,6 +60,10 @@ export interface PackStoreState {
   setDebugOverride: (override: DebugPackOverride) => void;
   setStickyOverride: (sticky: boolean) => void;
   clearSweepingCards: (version: number) => void;
+}
+
+export function getInspectOrderCards(cards: PackCardInstance[]): PackCardInstance[] {
+  return [...cards].sort((a, b) => a.spreadIndex - b.spreadIndex);
 }
 
 export const usePackStore = create<PackStoreState>((set, get) => ({
@@ -205,6 +210,19 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
       return false;
     }
     set({ inspectedCardId: instanceId });
+    return true;
+  },
+
+  stepInspectedCard: (delta: 1 | -1) => {
+    const { phase, activeCards, inspectedCardId } = get();
+    if (phase !== 'PACK_SUMMARY' || !inspectedCardId || activeCards.length <= 1) {
+      return false;
+    }
+    const ordered = getInspectOrderCards(activeCards);
+    const curIdx = ordered.findIndex((card) => card.instanceId === inspectedCardId);
+    if (curIdx < 0) return false;
+    const nextIdx = (curIdx + delta + ordered.length) % ordered.length;
+    set({ inspectedCardId: ordered[nextIdx].instanceId });
     return true;
   },
 
