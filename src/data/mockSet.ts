@@ -478,12 +478,12 @@ function pickExcluding(
 }
 
 /**
- * Generates a backwards-order MTG-style Ink & Ember booster pack:
- * - Slots 0..2: 3 Common (standard, non-foil)
- * - Slots 3..4: 2 Uncommon (standard, non-foil)
- * - Slot 5: 1 Rare (80%) or Mythic (20%) (standard, non-foil)
- * - Slot 6: 1 Guaranteed Bonus (40% Borderless, 35% Grimoire Showcase, 25% Gilded Foil)
- * - Slot 7 (optional ~15%): Surprise Double-Hit (Rare/Mythic in Borderless/Showcase + Gilded Foil)
+ * Generates an Ink & Ember booster pack with randomized pull order:
+ * - Composition: 3 Common, 2 Uncommon, 1 Rare (80%) or Mythic (20%),
+ *   1 Guaranteed Bonus (40% Borderless, 35% Grimoire Showcase, 25% Gilded Foil),
+ *   and ~15% optional Double-Hit (Rare/Mythic in Borderless/Showcase + Gilded Foil).
+ * - Each card keeps its designated 2-row spreadIndex (0..7) so heroes land cleanly
+ *   in the bottom hero row, then the flip order (slotIndex) is Fisher-Yates shuffled.
  */
 export function generatePack(options: GeneratePackOptions = {}): PackCardInstance[] {
   const packId = options.packId ?? `pack-${Date.now()}`;
@@ -493,34 +493,36 @@ export function generatePack(options: GeneratePackOptions = {}): PackCardInstanc
 
   const instances: PackCardInstance[] = [];
 
-  // Slots 0-2: 3 distinct Commons
+  // 3 distinct Commons -> top arc spread slots 0..2
   const commons = pickDistinct(BY_RARITY.common, 3, rng);
   commons.forEach((card, idx) => {
     instances.push({
       instanceId: `${packId}-s${idx}-${card.id}`,
       card,
       slotIndex: idx,
+      spreadIndex: idx,
       slotRole: 'common',
       frameTreatment: 'standard',
       isGildedFoil: false,
     });
   });
 
-  // Slots 3-4: 2 distinct Uncommons
+  // 2 distinct Uncommons -> spread slots 3..4
   const uncommons = pickDistinct(BY_RARITY.uncommon, 2, rng);
   uncommons.forEach((card, idx) => {
-    const slotIndex = 3 + idx;
+    const spreadIndex = 3 + idx;
     instances.push({
-      instanceId: `${packId}-s${slotIndex}-${card.id}`,
+      instanceId: `${packId}-s${spreadIndex}-${card.id}`,
       card,
-      slotIndex,
+      slotIndex: spreadIndex,
+      spreadIndex,
       slotRole: 'uncommon',
       frameTreatment: 'standard',
       isGildedFoil: false,
     });
   });
 
-  // Slot 5: Rare (80%) or Mythic (20%)
+  // Rare (80%) or Mythic (20%) -> hero bottom-center spread slot 5
   let slot5Rarity: Rarity;
   if (override === 'mythic_climax') {
     slot5Rarity = 'mythic';
@@ -534,6 +536,7 @@ export function generatePack(options: GeneratePackOptions = {}): PackCardInstanc
     instanceId: `${packId}-s5-${slot5Card.id}`,
     card: slot5Card,
     slotIndex: 5,
+    spreadIndex: 5,
     slotRole: 'rare_or_mythic',
     frameTreatment: 'standard',
     isGildedFoil: false,
@@ -541,7 +544,7 @@ export function generatePack(options: GeneratePackOptions = {}): PackCardInstanc
 
   const heroIds = new Set<string>([slot5Card.id]);
 
-  // Slot 6: Guaranteed Bonus Slot
+  // Guaranteed Bonus Slot -> hero bottom-right spread slot 6
   let bonusTreatment: CardFrameTreatment = 'standard';
   let bonusFoil = false;
   let bonusRarity: Rarity;
@@ -622,12 +625,13 @@ export function generatePack(options: GeneratePackOptions = {}): PackCardInstanc
     instanceId: `${packId}-s6-${bonusCard.id}`,
     card: bonusCard,
     slotIndex: 6,
+    spreadIndex: 6,
     slotRole: 'bonus',
     frameTreatment: bonusTreatment,
     isGildedFoil: bonusFoil,
   });
 
-  // Slot 7: Surprise ~15% Double-Hit bonus card
+  // Optional ~15% surprise Double-Hit bonus card -> hero bottom far-right spread slot 7
   const spawnDoubleHit =
     override === 'double_hit' ||
     (override !== 'standard' && rng() < doubleHitChance);
@@ -640,11 +644,23 @@ export function generatePack(options: GeneratePackOptions = {}): PackCardInstanc
       instanceId: `${packId}-s7-${doubleCard.id}`,
       card: doubleCard,
       slotIndex: 7,
+      spreadIndex: 7,
       slotRole: 'double_hit',
       frameTreatment: doubleTreatment,
       isGildedFoil: true,
     });
   }
+
+  // Unbiased Fisher-Yates shuffle so every flip can surprise with a Rare/Mythic/Bonus
+  for (let i = instances.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1)) % (i + 1);
+    const tmp = instances[i];
+    instances[i] = instances[j];
+    instances[j] = tmp;
+  }
+  instances.forEach((inst, idx) => {
+    inst.slotIndex = idx;
+  });
 
   return instances;
 }

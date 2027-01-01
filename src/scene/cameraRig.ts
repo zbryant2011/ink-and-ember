@@ -17,6 +17,59 @@ export function computeResponsiveDistance(baseDist: number, aspect: number): num
   return baseDist * scale;
 }
 
+export interface PlaymatBounds {
+  width: number;
+  height: number;
+  centerZ: number;
+}
+
+/**
+ * Computes the exact 16:9 plane size and Z-center at y = 0 so table_playmat
+ * fills the entire visible camera frustum across 16:9 desktop, 20:9/21:9 mobile
+ * landscape, and portrait viewports with trauma-shake margin and zero stretching.
+ */
+export function computePlaymatBounds(aspect: number, pitchDeg = 25): PlaymatBounds {
+  const safeAspect = Math.max(MIN_ASPECT_CLAMP, aspect);
+  const clampedPitchDeg = Math.max(8, Math.min(50, pitchDeg));
+  const pitch = THREE.MathUtils.degToRad(clampedPitchDeg);
+  const fovRad = THREE.MathUtils.degToRad(38);
+  const refDist = computeResponsiveDistance(12.6, safeAspect);
+
+  const lookY = 0.08;
+  const lookZ = 0.05;
+  const camY = lookY + refDist * Math.cos(pitch);
+  const camZ = lookZ + refDist * Math.sin(pitch);
+
+  const tanH = Math.tan(fovRad / 2);
+  const tanW = tanH * safeAspect;
+
+  // Ray-plane intersection with ground plane y = 0 for top (ndcY=+1) and bottom (ndcY=-1) rays
+  const dyTop = -Math.cos(pitch) + tanH * Math.sin(pitch);
+  const dzTop = -Math.sin(pitch) - tanH * Math.cos(pitch);
+  const tTop = -camY / dyTop;
+  const zMin = camZ + tTop * dzTop;
+  const visibleTopHalfX = tTop * tanW;
+
+  const dyBot = -Math.cos(pitch) - tanH * Math.sin(pitch);
+  const dzBot = -Math.sin(pitch) + tanH * Math.cos(pitch);
+  const tBot = -camY / dyBot;
+  const zMax = camZ + tBot * dzBot;
+
+  const visibleDepth = zMax - zMin;
+  const centerZ = (zMin + zMax) * 0.5;
+  const margin = 1.08;
+
+  const minW = Math.max(
+    visibleTopHalfX * 2 * margin,
+    visibleDepth * margin * (16 / 9),
+  );
+  return {
+    width: minW,
+    height: minW * (9 / 16),
+    centerZ,
+  };
+}
+
 export interface TraumaShakeScratch {
   forward: THREE.Vector3;
   right: THREE.Vector3;

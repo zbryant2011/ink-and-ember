@@ -6,6 +6,7 @@ import { usePackStore } from '../state/packStore';
 import { runtimeRefs } from '../state/runtimeRefs';
 import {
   applyTraumaShake,
+  computePlaymatBounds,
   computeResponsiveDistance,
   createTraumaShakeScratch,
 } from './cameraRig';
@@ -16,6 +17,8 @@ export function TableStage() {
   const phase = usePackStore((s) => s.phase);
   const remainingPacks = usePackStore((s) => s.remainingPacks);
   const inspectedCardId = usePackStore((s) => s.inspectedCardId);
+  const artMode = usePackStore((s) => s.tuning.artMode);
+  const cameraPitchDeg = usePackStore((s) => s.tuning.cameraPitchDeg);
   const setInspectedCard = usePackStore((s) => s.setInspectedCard);
   const dismissFinalSummary = usePackStore((s) => s.dismissFinalSummary);
 
@@ -25,14 +28,18 @@ export function TableStage() {
     return t;
   }, []);
   const playmat = useMemo(() => getPlaymatTextures(), []);
+  const playmatBounds = useMemo(
+    () => computePlaymatBounds(size.width / Math.max(1, size.height), cameraPitchDeg),
+    [size.width, size.height, cameraPitchDeg],
+  );
 
   const dropRingMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const rimLightRef = useRef<THREE.PointLight>(null);
 
-  const baseCamPos = useRef(new THREE.Vector3(0, 15.2, 7.6));
+  const baseCamPos = useRef(new THREE.Vector3(0, 12.9, 6.1));
   const camTargetPos = useRef(new THREE.Vector3(0, 11.18, 5.23));
   const camTargetLook = useRef(new THREE.Vector3(0, 0.08, 0.05));
-  const currentLook = useRef(new THREE.Vector3(0, 0.35, -0.4));
+  const currentLook = useRef(new THREE.Vector3(0, 0.16, -0.15));
   const outPos = useRef(new THREE.Vector3());
   const outLook = useRef(new THREE.Vector3());
   const shakeScratch = useRef(createTraumaShakeScratch());
@@ -52,10 +59,10 @@ export function TableStage() {
     const pitchRad = THREE.MathUtils.degToRad(Math.max(8, Math.min(50, tuning.cameraPitchDeg)));
 
     // Camera distance & focus targets matching Stage 1..5 dynamic zoom
-    let dist = hasEnteredTavern ? 12.25 : 16.4;
+    let dist = hasEnteredTavern ? 12.25 : 13.6;
     let lookX = 0.0;
-    let lookY = hasEnteredTavern ? 0.08 : 0.35;
-    let lookZ = hasEnteredTavern ? 0.05 : -0.4;
+    let lookY = hasEnteredTavern ? 0.08 : 0.16;
+    let lookZ = hasEnteredTavern ? 0.05 : -0.15;
 
     if (hasEnteredTavern && tuning.dynamicZoom) {
       if (curPhase === 'PACK_TEARING') {
@@ -137,7 +144,7 @@ export function TableStage() {
   return (
     <group>
       <color attach="background" args={['#2B1D12']} />
-      <fog attach="fog" args={['#2B1D12', 21, 38]} />
+      <fog attach="fog" args={['#2B1D12', 26, 48]} />
 
       {/* Bright Sunlit Craft-Guild Tavern Lighting */}
       <hemisphereLight args={['#FFF3DC', '#6B4A2E', 0.92]} />
@@ -166,29 +173,31 @@ export function TableStage() {
         color="#F0B168"
       />
 
-      {/* Continuous honey-oak tabletop perimeter (seamless on ultra-wide landscape phones) */}
-      <mesh
-        position={[0, -0.24, 0]}
-        receiveShadow
-        onClick={(e) => {
-          if (inspectedCardId) {
-            e.stopPropagation();
-            setInspectedCard(null);
-          }
-        }}
-      >
-        <boxGeometry args={[30, 0.42, 18]} />
-        <meshStandardMaterial
-          map={walnutTex}
-          roughness={0.62}
-          metalness={0.04}
-          color="#D4A97E"
-        />
-      </mesh>
+      {/* Procedural outer wood slab shown only in greybox mode so phase2 has ONE unified tabletop */}
+      {artMode === 'greybox' && (
+        <mesh
+          position={[0, -0.24, 0]}
+          receiveShadow
+          onClick={(e) => {
+            if (inspectedCardId) {
+              e.stopPropagation();
+              setInspectedCard(null);
+            }
+          }}
+        >
+          <boxGeometry args={[30, 0.42, 18]} />
+          <meshStandardMaterial
+            map={walnutTex}
+            roughness={0.62}
+            metalness={0.04}
+            color="#D4A97E"
+          />
+        </mesh>
+      )}
 
-      {/* Painted sunlit honey-oak & sage-linen playmat surface */}
+      {/* Unified 16:9 sunlit honey-oak & sage-linen playmat scaled to fill the exact ground frustum */}
       <mesh
-        position={[0, 0, 0]}
+        position={[0, 0, playmatBounds.centerZ]}
         rotation={[-Math.PI / 2, 0, 0]}
         receiveShadow
         onClick={(e) => {
@@ -198,7 +207,7 @@ export function TableStage() {
           }
         }}
       >
-        <planeGeometry args={[14.8, 8.35]} />
+        <planeGeometry args={[playmatBounds.width, playmatBounds.height]} />
         <meshStandardMaterial
           map={playmat.color}
           bumpMap={playmat.bump}

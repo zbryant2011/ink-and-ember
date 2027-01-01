@@ -27,7 +27,7 @@ interface CardMeshProps {
   sweepDelay?: number;
 }
 
-const COMMIT_PEEK_RAD = THREE.MathUtils.degToRad(45);
+const COMMIT_PEEK_RAD = THREE.MathUtils.degToRad(28);
 const MAX_PEEK_RAD = THREE.MathUtils.degToRad(68);
 
 export function CardMesh({
@@ -106,14 +106,16 @@ export function CardMesh({
   );
   const showFourHero = doubleHitRevealed || instance.slotRole === 'double_hit';
   const spreadPose = useMemo(
-    () => getSpreadSlotTransform(instance.slotIndex, showFourHero),
-    [instance.slotIndex, showFourHero],
+    () => getSpreadSlotTransform(instance.spreadIndex, showFourHero),
+    [instance.spreadIndex, showFourHero],
   );
 
   const animRef = useRef({
     peeking: false,
     peekAngle: 0,
     peekVel: 0,
+    peakRecentVel: 0,
+    lastVelUpdateMs: 0,
     peekPitch: 0,
     flipT: 0,
     flipActive: false,
@@ -173,8 +175,8 @@ export function CardMesh({
     animRef.current.flipT = 0;
     animRef.current.flipActive = true;
     animRef.current.peeking = false;
-    soundEngine.playCardSlide();
-  }, [isRevealed, sweepOut, instance.instanceId, stackPose]);
+    soundEngine.playCardFlipLaunch(tier);
+  }, [isRevealed, sweepOut, instance.instanceId, stackPose, tier]);
 
   // Stop escalation audio cleanly if no longer top unrevealed or unmounting
   useEffect(() => {
@@ -253,13 +255,12 @@ export function CardMesh({
       let glow = 0;
 
       if (isTopUnrevealed) {
-        const isSurpriseDouble = instance.slotRole === 'double_hit';
         if (st.peeking) {
           const esc = THREE.MathUtils.clamp(st.peekAngle / MAX_PEEK_RAD, 0, 1);
           targetPos.y += 0.16 + esc * 0.48;
           targetPos.x += 0.12 + esc * 0.52;
-          targetPos.z += esc * 0.15;
-          targetRotX = stackPose.rot[0] + esc * 0.18 + st.peekPitch * 0.12;
+          targetPos.z += esc * 0.15 - st.peekPitch * 0.22;
+          targetRotX = stackPose.rot[0] + esc * 0.18 + st.peekPitch * 0.32;
           targetRotY = Math.PI - st.peekAngle;
           targetRotZ = stackPose.rot[2] * (1 - esc * 0.5);
 
@@ -273,20 +274,21 @@ export function CardMesh({
             }
           }
         } else {
-          // Decay back to held deck gently when released < 45deg
+          // Decay back to held deck gently when released < 28deg
           st.peekAngle = THREE.MathUtils.lerp(st.peekAngle, 0, 1 - Math.exp(-dt * 12));
+          st.peekPitch = THREE.MathUtils.lerp(st.peekPitch, 0, 1 - Math.exp(-dt * 12));
           if (hovered) {
             // Subtle thumb slide forward/right ready to deal
             targetPos.y += 0.11;
             targetPos.x += 0.1;
             targetRotZ -= 0.04;
-            glow = Math.max(profile.hoverGlow, isSurpriseDouble ? 0.72 : 0);
+            glow = profile.hoverGlow;
             if (tier !== 'common') {
               soundEngine.setHoldEscalation(tier, 0.22);
               st.escalationActive = true;
             }
           } else {
-            glow = isSurpriseDouble ? 0.42 + 0.18 * Math.sin(tNow * 4.5) : 0;
+            glow = 0;
             if (st.escalationActive) {
               st.escalationActive = false;
               soundEngine.stopHoldEscalation();
@@ -498,9 +500,14 @@ export function CardMesh({
       const startY = e.clientY;
       const startMs = performance.now();
       let lastX = startX;
+      let lastY = startY;
       let lastMs = startMs;
       let dragging = false;
       const st = animRef.current;
+      st.peekVel = 0;
+      st.peakRecentVel = 0;
+      st.lastVelUpdateMs = startMs;
+      st.peekPitch = 0;
 
       const onMove = (mv: PointerEvent) => {
         const dx = mv.clientX - startX;
@@ -515,15 +522,28 @@ export function CardMesh({
           const now = performance.now();
           const dtSec = Math.max(0.008, (now - lastMs) / 1000);
           const stepDx = mv.clientX - lastX;
+          const stepDy = mv.clientY - lastY;
           lastX = mv.clientX;
+          lastY = mv.clientY;
           lastMs = now;
 
-          // Pull right or upward to peel corner & slow-roll card
-          const peekSpanPx = Math.min(195, Math.max(115, window.innerWidth * 0.22));
-          const pullPx = Math.max(0, dx * 0.9 - dy * 0.65);
+          // Pull right or upward to peel corner & slow-roll card effortlessly on mobile/desktop
+          const peekSpanPx = Math.min(
+            135,
+            Math.max(82, Math.min(window.innerWidth, window.innerHeight) * 0.28),
+          );
+          const rightPull = Math.max(0, dx);
+          const upPull = Math.max(0, -dy);
+          const pullPx = Math.hypot(rightPull, upPull);
           st.peekAngle = THREE.MathUtils.clamp((pullPx / peekSpanPx) * MAX_PEEK_RAD, 0, MAX_PEEK_RAD);
-          st.peekPitch = THREE.MathUtils.clamp(-dy / 160, -1, 1);
-          st.peekVel = (stepDx / peekSpanPx) * MAX_PEEK_RAD / dtSec;
+          st.peekPitch = THREE.MathUtils.clamp((upPull / peekSpanPx) * 1.15, 0, 1.15);
+
+          const stepPull = Math.hypot(Math.max(0, stepDx), Math.max(0, -stepDy));
+          const instVel = ((stepPull / peekSpanPx) * MAX_PEEK_RAD) / dtSec;
+          const decay = Math.exp(-dtSec / 0.09);
+          st.peekVel = instVel;
+          st.peakRecentVel = Math.max(instVel, st.peakRecentVel * decay);
+          st.lastVelUpdateMs = now;
         }
       };
 
@@ -533,22 +553,28 @@ export function CardMesh({
         window.removeEventListener('pointercancel', onUp);
         document.body.style.cursor = '';
 
+        const now = performance.now();
         const dist = Math.hypot(up.clientX - startX, up.clientY - startY);
+        const elapsedMs = now - startMs;
 
-        if (!dragging && dist < 10) {
-          // Click: rhythmic kerplunk flip immediately
+        if ((!dragging && dist < 14) || (dist < 14 && elapsedMs < 280)) {
+          // Quick tap: rhythmic kerplunk flip immediately
+          st.peeking = false;
           commitWithPoseSnapshot();
           return;
         }
 
         if (dragging) {
+          const effectiveFlickVel =
+            st.peakRecentVel * Math.exp(-Math.max(0, (now - st.lastVelUpdateMs) / 1000) / 0.09);
           const commitByAngle = st.peekAngle >= COMMIT_PEEK_RAD;
-          const commitByFlick = st.peekAngle > THREE.MathUtils.degToRad(18) && st.peekVel > 1.8;
+          const commitByFlick =
+            st.peekAngle >= THREE.MathUtils.degToRad(10) && effectiveFlickVel >= 1.15;
           st.peeking = false;
           if (commitByAngle || commitByFlick) {
             commitWithPoseSnapshot();
           } else {
-            // Released early below ~45deg: snap softly back face-down
+            // Released early below ~28deg without flick: snap softly back face-down
             soundEngine.playCardSnapBack();
             soundEngine.stopHoldEscalation();
             st.escalationActive = false;

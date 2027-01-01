@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   applyTraumaShake,
+  computePlaymatBounds,
   computeResponsiveDistance,
   createTraumaShakeScratch,
 } from '../src/scene/cameraRig';
@@ -85,5 +86,35 @@ describe('cameraRig', () => {
     const tabletDist = computeResponsiveDistance(baseDist, 768 / 1024);
     expect(tabletDist).toBeGreaterThan(baseDist);
     expect(tabletDist).toBeLessThan(mobileDist);
+  });
+
+  it('sizes unified 16:9 playmat bounds to cover the entire ground frustum across aspect ratios', () => {
+    const cases = [16 / 9, 844 / 390, 21 / 9, 390 / 844];
+    const pitch = THREE.MathUtils.degToRad(25);
+    const tanH = Math.tan(THREE.MathUtils.degToRad(38) / 2);
+
+    for (const aspect of cases) {
+      const bounds = computePlaymatBounds(aspect, 25);
+      // Exact 16:9 aspect ratio (zero stretching)
+      expect(bounds.width / bounds.height).toBeCloseTo(16 / 9, 5);
+
+      const refDist = computeResponsiveDistance(12.25, aspect);
+      const camY = 0.08 + refDist * Math.cos(pitch);
+      const camZ = 0.05 + refDist * Math.sin(pitch);
+
+      const dyTop = -Math.cos(pitch) + tanH * Math.sin(pitch);
+      const dzTop = -Math.sin(pitch) - tanH * Math.cos(pitch);
+      const tTop = -camY / dyTop;
+      const zMin = camZ + tTop * dzTop;
+      const topHalfX = tTop * tanH * aspect;
+
+      const dyBot = -Math.cos(pitch) - tanH * Math.sin(pitch);
+      const dzBot = -Math.sin(pitch) + tanH * Math.cos(pitch);
+      const zMax = camZ + (-camY / dyBot) * dzBot;
+
+      expect(bounds.width * 0.5).toBeGreaterThan(topHalfX);
+      expect(bounds.centerZ - bounds.height * 0.5).toBeLessThan(zMin);
+      expect(bounds.centerZ + bounds.height * 0.5).toBeGreaterThan(zMax);
+    }
   });
 });
