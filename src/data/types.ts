@@ -31,7 +31,7 @@ export interface PackCardInstance {
   instanceId: string;
   card: CardDefinition;
   slotIndex: number; // 0 = top of face-down stack (shuffled flip order) ... last = bottom
-  spreadIndex: number; // Designated 0..7 slot in the 2-row tavern spread (keeps heroes in bottom row)
+  spreadIndex: number; // Pulled-order 0..7 slot in the 2-row tavern spread (left-to-right, top then bottom)
   slotRole: SlotRole;
   frameTreatment: CardFrameTreatment;
   isGildedFoil: boolean;
@@ -70,4 +70,14 @@ export function getCardEscalationTier(instance: PackCardInstance): EscalationTie
   }
 
   return 'common';
+}
+
+export function isSpecialtyPull(instance: PackCardInstance): boolean {
+  return (
+    instance.card.rarity === 'rare' ||
+    instance.card.rarity === 'mythic' ||
+    instance.isGildedFoil ||
+    instance.frameTreatment !== 'standard' ||
+    instance.slotRole === 'double_hit'
+  );
 }

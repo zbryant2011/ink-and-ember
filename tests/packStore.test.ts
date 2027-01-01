@@ -158,7 +158,7 @@ describe('packStore deterministic FSM', () => {
     expect(usePackStore.getState().phase).toBe('STACK_READY');
   });
 
-  it('orders cards by spreadIndex and steps inspected cards with wrap-around on 7- and 8-card packs', () => {
+  it('orders cards in pulled order and steps inspected cards with wrap-around on 7- and 8-card packs', () => {
     const rng = deterministicRng();
     usePackStore.getState().openBox();
     usePackStore.getState().completeBoxOpening();
@@ -190,9 +190,10 @@ describe('packStore deterministic FSM', () => {
       expect(usePackStore.getState().stepInspectedCard(-1)).toBe(false);
 
       const ordered = getInspectOrderCards(active);
-      for (let i = 1; i < ordered.length; i++) {
-        expect(ordered[i].spreadIndex).toBeGreaterThan(ordered[i - 1].spreadIndex);
-      }
+      ordered.forEach((card, i) => {
+        expect(card.slotIndex).toBe(i);
+        expect(card.spreadIndex).toBe(i);
+      });
 
       // Start at first visual card, step forward full cycle + wrap
       expect(usePackStore.getState().setInspectedCard(ordered[0].instanceId)).toBe(true);
@@ -212,6 +213,103 @@ describe('packStore deterministic FSM', () => {
       expect(usePackStore.getState().inspectedCardId).toBe(
         ordered[ordered.length - 2].instanceId,
       );
+    }
+  });
+
+  it('emits special revealCallout for specialty pulls and plain name callout for commons/uncommons', () => {
+    const rng = deterministicRng();
+    usePackStore.getState().openBox();
+    usePackStore.getState().completeBoxOpening();
+    usePackStore.getState().setDebugOverride('double_hit');
+    usePackStore.getState().commitPackToCenter(rng);
+    usePackStore.getState().completeTear();
+
+    expect(usePackStore.getState().revealCallout).toBeNull();
+    const cards = usePackStore.getState().activeCards;
+    let lastCalloutId = 0;
+
+    for (const card of cards) {
+      const isSpecial =
+        card.card.rarity === 'rare' ||
+        card.card.rarity === 'mythic' ||
+        card.isGildedFoil ||
+        card.frameTreatment !== 'standard';
+
+      usePackStore.getState().commitCardFlip(card.instanceId);
+      usePackStore.getState().markCardLanded(card.instanceId);
+      const nextCallout = usePackStore.getState().revealCallout;
+
+      expect(nextCallout).not.toBeNull();
+      expect(nextCallout!.id).toBeGreaterThan(lastCalloutId);
+      expect(nextCallout!.cardName).toBe(card.card.name);
+
+      if (isSpecial) {
+        expect(nextCallout!.isSpecial).toBe(true);
+        if (card.slotRole === 'double_hit') {
+          expect(nextCallout!.badge).toBe('DOUBLE HIT!');
+        }
+      } else {
+        expect(nextCallout!.isSpecial).toBe(false);
+        expect(nextCallout!.badge).toBe(
+          card.card.rarity === 'uncommon' ? 'UNCOMMON' : 'COMMON',
+        );
+      }
+      lastCalloutId = nextCallout!.id;
+    }
+
+    // Inspecting a card clears the floating callout cleanly
+    expect(usePackStore.getState().setInspectedCard(cards[0].instanceId)).toBe(true);
+    expect(usePackStore.getState().revealCallout).toBeNull();
+  });
+
+  it('guards next card flip during Hero Hover Showcase and avoids duplicate revealCallout on landing', () => {
+    const rng = deterministicRng();
+    usePackStore.getState().openBox();
+    usePackStore.getState().completeBoxOpening();
+    usePackStore.getState().setDebugOverride('mythic_climax');
+    usePackStore.getState().commitPackToCenter(rng);
+    usePackStore.getState().completeTear();
+
+    const cards = usePackStore.getState().activeCards;
+    const mythicIdx = cards.findIndex((c) => c.card.rarity === 'mythic');
+    expect(mythicIdx).toBeGreaterThanOrEqual(0);
+
+    // Flip and land cards before the first mythic
+    for (let i = 0; i < mythicIdx; i++) {
+      expect(usePackStore.getState().commitCardFlip(cards[i].instanceId)).toBe(true);
+      expect(usePackStore.getState().markCardLanded(cards[i].instanceId)).toBe(true);
+    }
+
+    const mythic = cards[mythicIdx];
+    const calloutBefore = usePackStore.getState().revealCallout;
+    expect(usePackStore.getState().commitCardFlip(mythic.instanceId)).toBe(true);
+    expect(usePackStore.getState().enterCardShowcase(mythic.instanceId)).toBe(true);
+    expect(usePackStore.getState().showcasedCardId).toBe(mythic.instanceId);
+
+    const showcaseCallout = usePackStore.getState().revealCallout;
+    expect(showcaseCallout).not.toBeNull();
+    expect(showcaseCallout!.isSpecial).toBe(true);
+    expect(showcaseCallout!.cardName).toBe(mythic.card.name);
+    if (calloutBefore) {
+      expect(showcaseCallout!.id).toBeGreaterThan(calloutBefore.id);
+    }
+
+    // Cannot enter another showcase or flip the next card while showcased
+    expect(usePackStore.getState().enterCardShowcase(mythic.instanceId)).toBe(false);
+    if (mythicIdx + 1 < cards.length) {
+      expect(usePackStore.getState().commitCardFlip(cards[mythicIdx + 1].instanceId)).toBe(false);
+    }
+
+    // Place card down -> showcase clears, markCardLanded does not emit a duplicate callout
+    expect(usePackStore.getState().placeShowcasedCard()).toBe(true);
+    expect(usePackStore.getState().showcasedCardId).toBeNull();
+    expect(usePackStore.getState().placeShowcasedCard()).toBe(false);
+    expect(usePackStore.getState().markCardLanded(mythic.instanceId)).toBe(true);
+    expect(usePackStore.getState().revealCallout).toEqual(showcaseCallout);
+
+    // Next card is now free to flip
+    if (mythicIdx + 1 < cards.length) {
+      expect(usePackStore.getState().commitCardFlip(cards[mythicIdx + 1].instanceId)).toBe(true);
     }
   });
 });

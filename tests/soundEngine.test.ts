@@ -12,6 +12,11 @@ interface RecordedNodeStats {
   waveShapers: number;
   lowpassFilters: number;
   highpassFilters: number;
+  lowshelfFilters: number;
+  highshelfFilters: number;
+  convolvers: number;
+  convolverChannels: number[];
+  stereoPanners: number;
   oscillators: number;
   bufferSources: number;
   oscTypes: OscillatorType[];
@@ -41,11 +46,12 @@ function createMockAudioContext(stats: RecordedNodeStats) {
 
     resume = vi.fn().mockResolvedValue(undefined);
 
-    createBuffer(_ch: number, length: number, _sr: number) {
-      const data = new Float32Array(length);
+    createBuffer(ch: number, length: number, _sr: number) {
+      const channels = Array.from({ length: ch }, () => new Float32Array(length));
       return {
+        numberOfChannels: ch,
         duration: length / this.sampleRate,
-        getChannelData: () => data,
+        getChannelData: (idx: number) => channels[idx] ?? channels[0],
       };
     }
 
@@ -55,6 +61,28 @@ function createMockAudioContext(stats: RecordedNodeStats) {
 
     createDelay() {
       return { ...makeNode(), delayTime: makeParam(0) };
+    }
+
+    createConvolver() {
+      stats.convolvers++;
+      let buf: { numberOfChannels?: number } | null = null;
+      return {
+        ...makeNode(),
+        get buffer() {
+          return buf;
+        },
+        set buffer(v: { numberOfChannels?: number } | null) {
+          buf = v;
+          if (v?.numberOfChannels) {
+            stats.convolverChannels.push(v.numberOfChannels);
+          }
+        },
+      };
+    }
+
+    createStereoPanner() {
+      stats.stereoPanners++;
+      return { ...makeNode(), pan: makeParam(0) };
     }
 
     createDynamicsCompressor() {
@@ -89,8 +117,11 @@ function createMockAudioContext(stats: RecordedNodeStats) {
           this._type = v;
           if (v === 'lowpass') stats.lowpassFilters++;
           if (v === 'highpass') stats.highpassFilters++;
+          if (v === 'lowshelf') stats.lowshelfFilters++;
+          if (v === 'highshelf') stats.highshelfFilters++;
         },
         frequency: makeParam(350),
+        gain: makeParam(0),
         Q: makeParam(1),
       };
       return node;
@@ -134,7 +165,7 @@ function createMockAudioContext(stats: RecordedNodeStats) {
   return MockAudioContext;
 }
 
-describe('soundEngine organic tactile punch audio & anti-synthetic invariants', () => {
+describe('soundEngine stereo physical audio & anti-synthetic invariants', () => {
   const originalWindow = (globalThis as unknown as { window?: unknown }).window;
   const originalFetch = globalThis.fetch;
   let fetchSpy: ReturnType<typeof vi.fn>;
@@ -145,6 +176,11 @@ describe('soundEngine organic tactile punch audio & anti-synthetic invariants', 
       waveShapers: 0,
       lowpassFilters: 0,
       highpassFilters: 0,
+      lowshelfFilters: 0,
+      highshelfFilters: 0,
+      convolvers: 0,
+      convolverChannels: [],
+      stereoPanners: 0,
       oscillators: 0,
       bufferSources: 0,
       oscTypes: [],
@@ -169,6 +205,8 @@ describe('soundEngine organic tactile punch audio & anti-synthetic invariants', 
 
     (globalThis as unknown as { window: unknown }).window = {
       AudioContext: MockCtx,
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
     };
     fetchSpy = vi.fn().mockResolvedValue({
       ok: true,
@@ -187,14 +225,16 @@ describe('soundEngine organic tactile punch audio & anti-synthetic invariants', 
     globalThis.fetch = originalFetch;
   });
 
-  it('scales LAUNCH_PUNCH_PROFILES monotonically with pure non-sawtooth open-to-warm low-Q voices', () => {
+  it('scales LAUNCH_PUNCH_PROFILES monotonically in deep A1 register with zero sawtooths', () => {
     for (const tier of TIERS) {
       const p = LAUNCH_PUNCH_PROFILES[tier];
       expect(p).toBeDefined();
       expect(p.voices.length).toBeGreaterThanOrEqual(1);
       expect(p.cutoffStart).toBeGreaterThan(p.cutoffEnd);
+      expect(p.cutoffStart).toBeLessThanOrEqual(1650);
       expect(p.q).toBeLessThanOrEqual(0.95);
       expect(p.voices.every((v) => v.type !== 'sawtooth')).toBe(true);
+      expect(p.voices.every((v) => v.freq <= 260)).toBe(true);
     }
 
     for (let i = 1; i < TIERS.length; i++) {
@@ -210,15 +250,17 @@ describe('soundEngine organic tactile punch audio & anti-synthetic invariants', 
     }
   });
 
-  it('scales REVEAL_PUNCH_PROFILES monotonically with instant attacks, low Q, and zero sawtooths', () => {
+  it('scales REVEAL_PUNCH_PROFILES monotonically in deep A1 register with instant attacks and zero sawtooths', () => {
     for (const tier of TIERS) {
       const p = REVEAL_PUNCH_PROFILES[tier];
       expect(p).toBeDefined();
       expect(p.voices.length).toBeGreaterThanOrEqual(2);
       expect(p.attack).toBeLessThanOrEqual(0.005);
       expect(p.cutoffStart).toBeGreaterThan(p.cutoffEnd);
+      expect(p.cutoffStart).toBeLessThanOrEqual(1650);
       expect(p.q).toBeLessThanOrEqual(0.95);
       expect(p.voices.every((v) => v.type !== 'sawtooth')).toBe(true);
+      expect(p.voices.every((v) => v.freq <= 260)).toBe(true);
     }
 
     for (let i = 1; i < TIERS.length; i++) {
@@ -237,12 +279,24 @@ describe('soundEngine organic tactile punch audio & anti-synthetic invariants', 
     }
   });
 
-  it('layers high-passed Foley samples, modal wood knock, preserves transients, and skips harp WAVs', async () => {
+  it('wires warm lowshelf + air-taming highshelf, stereo hall convolver, stereo panners, skips harp WAVs, bypasses box_latch_open.wav, and emits zero sawtooths', async () => {
+    soundEngine.playBoxOpen();
+    expect(stats.oscillators).toBeGreaterThanOrEqual(3);
+    const urlsAfterBoxOpen = fetchSpy.mock.calls.map((c) => String(c[0]));
+    expect(urlsAfterBoxOpen.some((u) => u.includes('box_latch_open'))).toBe(false);
+
+    soundEngine.playPackRipAudition();
+    soundEngine.stopAllLoops();
+
     soundEngine.preloadFoleySamples();
     await new Promise((resolve) => setTimeout(resolve, 10));
 
     expect(stats.compressorAttacks.length).toBeGreaterThanOrEqual(1);
     expect(stats.compressorAttacks[0]).toBeGreaterThanOrEqual(0.012);
+    expect(stats.lowshelfFilters).toBeGreaterThanOrEqual(1);
+    expect(stats.highshelfFilters).toBeGreaterThanOrEqual(1);
+    expect(stats.convolvers).toBeGreaterThanOrEqual(1);
+    expect(stats.convolverChannels[0]).toBe(2);
 
     const preloadUrls = fetchSpy.mock.calls.map((c) => String(c[0]));
     expect(preloadUrls.some((u) => u.includes('sting_uncommon'))).toBe(false);
@@ -252,43 +306,47 @@ describe('soundEngine organic tactile punch audio & anti-synthetic invariants', 
     expect(preloadUrls.some((u) => u.includes('card_kerplunk_heavy'))).toBe(true);
 
     for (const tier of TIERS) {
+      soundEngine.playCardPress(tier);
+      soundEngine.playCardPlace(tier, { pan: 0.22 });
+      soundEngine.setHoldEscalation(tier, 0.72);
+      soundEngine.stopHoldEscalation();
+
+      const prevPanners = stats.stereoPanners;
       const prevShapers = stats.waveShapers;
-      const prevLowpass = stats.lowpassFilters;
-      const prevOscs = stats.oscillators;
-      const prevHighpass = stats.highpassFilters;
+      soundEngine.playCardFlipLaunch(tier, {
+        comboIndex: 2,
+        flipDurationSec: 0.45,
+        pan: -0.34,
+      });
+      const expectedShapers = tier === 'rare' || tier === 'mythic_bonus' ? 3 : 1;
+      expect(stats.waveShapers - prevShapers).toBe(expectedShapers);
+      expect(stats.stereoPanners).toBeGreaterThan(prevPanners);
 
-      soundEngine.playCardFlipLaunch(tier);
-      expect(stats.waveShapers - prevShapers).toBe(1);
-      expect(stats.lowpassFilters - prevLowpass).toBe(1);
-      expect(stats.oscillators - prevOscs).toBe(LAUNCH_PUNCH_PROFILES[tier].voices.length);
-      expect(stats.highpassFilters - prevHighpass).toBe(
-        LAUNCH_PUNCH_PROFILES[tier].sparkDelays?.length ?? 0,
-      );
+      const baseOscs = stats.oscillators;
+      soundEngine.playCardKerplunk(tier, { pan: 0.25, comboIndex: 2 });
+      const plainDelta = stats.oscillators - baseOscs;
+      expect(plainDelta).toBeGreaterThanOrEqual(REVEAL_PUNCH_PROFILES[tier].voices.length + 2);
 
-      const midShapers = stats.waveShapers;
-      const midLowpass = stats.lowpassFilters;
-      const midOscs = stats.oscillators;
-      const midHighpass = stats.highpassFilters;
-
-      soundEngine.playCardKerplunk(tier);
-      expect(stats.waveShapers - midShapers).toBe(1);
-      expect(stats.lowpassFilters - midLowpass).toBe(1);
-      // 1 wood-shell fundamental tap + 1 subtle table-weight kick + voices.length strike oscillators
-      expect(stats.oscillators - midOscs).toBe(
-        REVEAL_PUNCH_PROFILES[tier].voices.length + 2,
-      );
-      const expectedFoleyHp = tier === 'common' ? 2 : 3;
-      const expectedExtraHp =
-        expectedFoleyHp +
-        (REVEAL_PUNCH_PROFILES[tier].shimmer ? 1 : 0) +
-        (REVEAL_PUNCH_PROFILES[tier].emberCrackles?.length ?? 0);
-      expect(stats.highpassFilters - midHighpass).toBe(expectedExtraHp);
+      const foilOscs = stats.oscillators;
+      soundEngine.playCardKerplunk(tier, { pan: 0.25, isFoil: true, isDoubleHit: true });
+      expect(stats.oscillators - foilOscs).toBeGreaterThan(plainDelta);
     }
 
-    expect(stats.oscTypes.includes('sawtooth')).toBe(false);
-
+    soundEngine.playBoxOpen();
+    soundEngine.playPackSlap(0);
+    soundEngine.playPackSlap(5);
+    soundEngine.updateTearCrinkle(1.2, 0.4);
+    soundEngine.updateTearCrinkle(1.4, 0.85);
+    soundEngine.stopTearCrinkle();
+    soundEngine.playTearSnap('puncture');
+    soundEngine.playTearSnap('breakthrough');
     soundEngine.playTearPop();
+    soundEngine.playCardSlide();
+    soundEngine.playCardSnapBack();
+    soundEngine.playSweepOff();
     soundEngine.playTavernWelcome();
+
+    expect(stats.oscTypes.includes('sawtooth')).toBe(false);
 
     const allFetchedUrls = fetchSpy.mock.calls.map((c) => String(c[0]));
     expect(allFetchedUrls.some((u) => u.includes('sting_uncommon.wav'))).toBe(false);

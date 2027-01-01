@@ -10,6 +10,7 @@ export interface FoilWrapperUniforms {
   uIsTearStrip: THREE.IUniform<number>;
   uTime: THREE.IUniform<number>;
   uOpacity: THREE.IUniform<number>;
+  uSeamGlowColor: THREE.IUniform<THREE.Color>;
 }
 
 const VERT = /* glsl */ `
@@ -66,6 +67,7 @@ const FRAG = /* glsl */ `
   uniform float uIsTearStrip;
   uniform float uTime;
   uniform float uOpacity;
+  uniform vec3 uSeamGlowColor;
 
   varying vec2 vUv;
   varying vec3 vNormalWorld;
@@ -115,6 +117,18 @@ const FRAG = /* glsl */ `
       color += vec3(0.98, 0.68, 0.28) * topPulse;
     }
 
+    // Warm glowing light-bleed peeking through the torn seam
+    if (uTearProgress > 0.03) {
+      float topDown = 1.0 - vUv.y;
+      float opened = smoothstep(0.0, 0.06, uTearProgress - topDown);
+      float edgeProx = uIsTearStrip > 0.5
+        ? 1.0 - smoothstep(0.0, 0.42, vUv.x)
+        : smoothstep(0.76, 1.0, vUv.x);
+      float activeHotspot = exp(-pow((topDown - uTearProgress) * 9.0, 2.0));
+      float bleed = (opened * 0.55 + activeHotspot * 0.9) * edgeProx * smoothstep(0.03, 0.14, uTearProgress);
+      color += uSeamGlowColor * bleed * 0.95;
+    }
+
     gl_FragColor = vec4(color, texel.a * uOpacity);
 
     #include <tonemapping_fragment>
@@ -136,6 +150,7 @@ export function createFoilWrapperMaterial(
     uIsTearStrip: { value: isTearStrip ? 1.0 : 0.0 },
     uTime: { value: 0 },
     uOpacity: { value: 1.0 },
+    uSeamGlowColor: { value: new THREE.Color('#F6C564') },
   };
 
   return new THREE.ShaderMaterial({

@@ -17,9 +17,11 @@ export function TableStage() {
   const phase = usePackStore((s) => s.phase);
   const remainingPacks = usePackStore((s) => s.remainingPacks);
   const inspectedCardId = usePackStore((s) => s.inspectedCardId);
+  const showcasedCardId = usePackStore((s) => s.showcasedCardId);
   const artMode = usePackStore((s) => s.tuning.artMode);
   const cameraPitchDeg = usePackStore((s) => s.tuning.cameraPitchDeg);
   const setInspectedCard = usePackStore((s) => s.setInspectedCard);
+  const placeShowcasedCard = usePackStore((s) => s.placeShowcasedCard);
   const dismissFinalSummary = usePackStore((s) => s.dismissFinalSummary);
 
   const walnutTex = useMemo(() => {
@@ -35,6 +37,10 @@ export function TableStage() {
 
   const dropRingMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const rimLightRef = useRef<THREE.PointLight>(null);
+  const hemiLightRef = useRef<THREE.HemisphereLight>(null);
+  const keyLightRef = useRef<THREE.DirectionalLight>(null);
+  const revealLightRef = useRef<THREE.PointLight>(null);
+  const ambientDimRef = useRef(0);
 
   const baseCamPos = useRef(new THREE.Vector3(0, 12.9, 6.1));
   const camTargetPos = useRef(new THREE.Vector3(0, 11.18, 5.23));
@@ -55,6 +61,7 @@ export function TableStage() {
       tuning,
       phase: curPhase,
       inspectedCardId: curInspect,
+      showcasedCardId: curShowcased,
     } = usePackStore.getState();
     const pitchRad = THREE.MathUtils.degToRad(Math.max(8, Math.min(50, tuning.cameraPitchDeg)));
 
@@ -75,12 +82,25 @@ export function TableStage() {
         lookX = 0.0;
         lookY = 0.85;
         lookZ = 0.45;
+      } else if (curPhase === 'CARDS_REVEALING' && curShowcased) {
+        dist = 10.8;
+        lookX = 0.0;
+        lookY = 0.45;
+        lookZ = 0.22;
       } else if (curPhase === 'CARDS_REVEALING') {
         dist = 11.7;
         lookX = -0.35;
         lookY = 0.1;
         lookZ = 0.15;
       }
+    }
+
+    // Apply tactile camera punch zoom recoil on impacts and pops
+    if (runtimeRefs.cameraPunch > 0.001) {
+      dist -= runtimeRefs.cameraPunch * 0.68;
+      runtimeRefs.cameraPunch *= Math.exp(-dt * 5.8);
+    } else {
+      runtimeRefs.cameraPunch = 0;
     }
 
     const aspect = size.width / Math.max(1, size.height);
@@ -118,6 +138,31 @@ export function TableStage() {
       camera.lookAt(currentLook.current);
     }
 
+    // Dynamic reveal spotlight & ambient dimming for dramatic Rare/Mythic focus
+    ambientDimRef.current = THREE.MathUtils.lerp(
+      ambientDimRef.current,
+      runtimeRefs.ambientDimTarget,
+      1 - Math.exp(-dt * 8.5),
+    );
+    runtimeRefs.ambientDimTarget *= Math.exp(-dt * 3.8);
+    if (runtimeRefs.ambientDimTarget < 0.001) runtimeRefs.ambientDimTarget = 0;
+    const dim = ambientDimRef.current;
+
+    if (keyLightRef.current) {
+      keyLightRef.current.intensity = 2.35 * (1 - dim);
+    }
+    if (hemiLightRef.current) {
+      hemiLightRef.current.intensity = 0.92 * (1 - dim * 0.85);
+    }
+    if (revealLightRef.current) {
+      const [rx, ry, rz] = runtimeRefs.revealLightPos;
+      revealLightRef.current.position.set(rx, Math.max(1.2, ry + 1.6), rz);
+      revealLightRef.current.color.set(runtimeRefs.revealLightColor);
+      revealLightRef.current.intensity = runtimeRefs.revealLightIntensity;
+      runtimeRefs.revealLightIntensity *= Math.exp(-dt * 4.2);
+      if (runtimeRefs.revealLightIntensity < 0.02) runtimeRefs.revealLightIntensity = 0;
+    }
+
     // Subtle sunlit hearth rim breathing
     if (rimLightRef.current) {
       rimLightRef.current.intensity = 10.5 + Math.sin(t * 2.1) * 0.8 + Math.sin(t * 5.7) * 0.35;
@@ -147,8 +192,9 @@ export function TableStage() {
       <fog attach="fog" args={['#2B1D12', 26, 48]} />
 
       {/* Bright Sunlit Craft-Guild Tavern Lighting */}
-      <hemisphereLight args={['#FFF3DC', '#6B4A2E', 0.92]} />
+      <hemisphereLight ref={hemiLightRef} args={['#FFF3DC', '#6B4A2E', 0.92]} />
       <directionalLight
+        ref={keyLightRef}
         position={[5.5, 11.5, 4.8]}
         intensity={2.35}
         color="#FFF0D4"
@@ -172,6 +218,14 @@ export function TableStage() {
         decay={2}
         color="#F0B168"
       />
+      <pointLight
+        ref={revealLightRef}
+        position={[0, 1.6, 0]}
+        intensity={0}
+        distance={11}
+        decay={2}
+        color="#F5C451"
+      />
 
       {/* Procedural outer wood slab shown only in greybox mode so phase2 has ONE unified tabletop */}
       {artMode === 'greybox' && (
@@ -179,7 +233,10 @@ export function TableStage() {
           position={[0, -0.24, 0]}
           receiveShadow
           onClick={(e) => {
-            if (inspectedCardId && performance.now() >= runtimeRefs.suppressInspectClickUntilMs) {
+            if (showcasedCardId && performance.now() >= runtimeRefs.showcaseLockedUntilMs) {
+              e.stopPropagation();
+              placeShowcasedCard();
+            } else if (inspectedCardId && performance.now() >= runtimeRefs.suppressInspectClickUntilMs) {
               e.stopPropagation();
               setInspectedCard(null);
             }
@@ -201,7 +258,10 @@ export function TableStage() {
         rotation={[-Math.PI / 2, 0, 0]}
         receiveShadow
         onClick={(e) => {
-          if (inspectedCardId && performance.now() >= runtimeRefs.suppressInspectClickUntilMs) {
+          if (showcasedCardId && performance.now() >= runtimeRefs.showcaseLockedUntilMs) {
+            e.stopPropagation();
+            placeShowcasedCard();
+          } else if (inspectedCardId && performance.now() >= runtimeRefs.suppressInspectClickUntilMs) {
             e.stopPropagation();
             setInspectedCard(null);
           }

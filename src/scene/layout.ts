@@ -126,9 +126,9 @@ export function getCardStackSlotTransform(
 }
 
 /**
- * 2-row tavern spread layout:
- * - Top arc (Slots 0..3): Commons & Uncommons
- * - Hero bottom row (Slots 4..6, dynamically widening to 4 slots if Double-Hit revealed)
+ * 2-row tavern spread layout in pulled order:
+ * - Top arc (Slots 0..3): Pulls 1–4 left-to-right
+ * - Bottom row (Slots 4..6, dynamically widening to 4 slots for 8-card Double-Hit packs): Pulls 5–8 left-to-right
  */
 export function getSpreadSlotTransform(
   slotIndex: number,
@@ -145,15 +145,15 @@ export function getSpreadSlotTransform(
     return {
       pos: [x, y, z],
       rot: [-Math.PI / 2, 0, yaw],
-      scale: 0.94,
+      scale: 0.98,
     };
   }
 
   if (!showFourHeroRow) {
     const hero3: Array<[number, number, number, number, number]> = [
-      [-1.78, 0.04, 1.18, 0.04, 1.06],
-      [0.2, 0.048, 1.32, 0.0, 1.13],
-      [2.18, 0.052, 1.18, -0.04, 1.14],
+      [-1.78, 0.04, 1.18, 0.04, 1.04],
+      [0.2, 0.048, 1.32, 0.0, 1.06],
+      [2.18, 0.052, 1.18, -0.04, 1.04],
     ];
     const idx = Math.max(0, Math.min(2, slotIndex - 4));
     const [x, y, z, yaw, scale] = hero3[idx];
@@ -165,10 +165,10 @@ export function getSpreadSlotTransform(
   }
 
   const hero4: Array<[number, number, number, number, number]> = [
-    [-2.48, 0.04, 1.16, 0.05, 1.03],
-    [-0.7, 0.046, 1.32, 0.015, 1.08],
-    [1.08, 0.048, 1.32, -0.015, 1.08],
-    [2.86, 0.055, 1.16, -0.05, 1.14],
+    [-2.48, 0.04, 1.16, 0.05, 1.01],
+    [-0.7, 0.046, 1.32, 0.015, 1.03],
+    [1.08, 0.048, 1.32, -0.015, 1.03],
+    [2.86, 0.055, 1.16, -0.05, 1.01],
   ];
   const idx = Math.max(0, Math.min(3, slotIndex - 4));
   const [x, y, z, yaw, scale] = hero4[idx];

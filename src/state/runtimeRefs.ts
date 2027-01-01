@@ -22,6 +22,12 @@ export const runtimeRefs = {
   inspectDragOffsetX: 0,
   inspectDragging: false,
   suppressInspectClickUntilMs: 0,
+  revealLightPos: [0, 1.5, 0] as [number, number, number],
+  revealLightColor: '#F5C451',
+  revealLightIntensity: 0,
+  ambientDimTarget: 0,
+  cameraPunch: 0,
+  showcaseLockedUntilMs: 0,
 };
 
 export function addCameraTrauma(amount: number, intensityScale = 1.0): void {
@@ -33,4 +39,14 @@ export function addCameraTrauma(amount: number, intensityScale = 1.0): void {
 
 export function clearPeekOrigins(): void {
   runtimeRefs.peekOriginByCardId = {};
+}
+
+export function triggerHaptic(pattern: number | number[]): void {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // Ignore unsupported vibration permissions / environments
+  }
 }

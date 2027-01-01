@@ -144,6 +144,40 @@ export function TuningPanel({ open }: TuningPanelProps) {
       },
       { collapsed: true },
     ),
+    'Sound Lab': folder(
+      {
+        '▶ Box Open': button(() => {
+          soundEngine.unlock();
+          soundEngine.playBoxOpen();
+        }),
+        '▶ Pack Rip & Tear': button(() => {
+          soundEngine.playPackRipAudition();
+        }),
+        '▶ Tear Pop (Muted)': button(() => {
+          soundEngine.unlock();
+          soundEngine.playTearPop();
+        }),
+        '▶ Common Flip': button(() => {
+          soundEngine.playRevealAudition('common');
+        }),
+        '▶ Uncommon Flip': button(() => {
+          soundEngine.playRevealAudition('uncommon');
+        }),
+        '▶ Rare Reveal': button(() => {
+          soundEngine.playRevealAudition('rare');
+        }),
+        '▶ Mythic Climax': button(() => {
+          soundEngine.playRevealAudition('mythic_bonus');
+        }),
+        '▶ Mythic + Gilded Foil': button(() => {
+          soundEngine.playRevealAudition('mythic_bonus', { isFoil: true });
+        }),
+        '▶ Double-Hit Climax': button(() => {
+          soundEngine.playRevealAudition('mythic_bonus', { isFoil: true, isDoubleHit: true });
+        }),
+      },
+      { collapsed: false },
+    ),
     'Debug Overrides': folder(
       {
         nextPackOverride: {

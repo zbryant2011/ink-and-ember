@@ -29,10 +29,13 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
   const revealedCardIds = usePackStore((s) => s.revealedCardIds);
   const doubleHitRevealed = usePackStore((s) => s.doubleHitRevealed);
   const inspectedCardId = usePackStore((s) => s.inspectedCardId);
+  const showcasedCardId = usePackStore((s) => s.showcasedCardId);
+  const revealCallout = usePackStore((s) => s.revealCallout);
   const tuning = usePackStore((s) => s.tuning);
 
   const updateTuning = usePackStore((s) => s.updateTuning);
   const setInspectedCard = usePackStore((s) => s.setInspectedCard);
+  const placeShowcasedCard = usePackStore((s) => s.placeShowcasedCard);
   const stepInspectedCard = usePackStore((s) => s.stepInspectedCard);
   const dismissFinalSummary = usePackStore((s) => s.dismissFinalSummary);
   const resetBox = usePackStore((s) => s.resetBox);
@@ -47,6 +50,9 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
   const orderedInspectCards = getInspectOrderCards(activeCards);
   const inspectedInstance = inspectedCardId
     ? activeCards.find((c) => c.instanceId === inspectedCardId) ?? null
+    : null;
+  const showcasedInstance = showcasedCardId
+    ? activeCards.find((c) => c.instanceId === showcasedCardId) ?? null
     : null;
   const inspectedOrderIndex = inspectedInstance
     ? orderedInspectCards.findIndex((c) => c.instanceId === inspectedInstance.instanceId)
@@ -66,12 +72,25 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      const st = usePackStore.getState();
+      if (
+        st.phase === 'CARDS_REVEALING' &&
+        st.showcasedCardId !== null &&
+        (e.key === ' ' || e.code === 'Space' || e.key === 'Enter' || e.key === 'Escape')
+      ) {
+        if (performance.now() >= runtimeRefs.showcaseLockedUntilMs) {
+          e.preventDefault();
+          e.stopPropagation();
+          st.placeShowcasedCard();
+        }
+        return;
+      }
       if (e.key === 'Escape') {
         setInspectedCard(null);
       } else if (
         (e.key === 'ArrowRight' || e.key === 'ArrowLeft') &&
-        usePackStore.getState().phase === 'PACK_SUMMARY' &&
-        usePackStore.getState().inspectedCardId !== null
+        st.phase === 'PACK_SUMMARY' &&
+        st.inspectedCardId !== null
       ) {
         e.preventDefault();
         e.stopPropagation();
@@ -81,9 +100,9 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
         onToggleTuning();
       } else if (e.key === 'm' || e.key === 'M' || e.code === 'KeyM') {
         e.preventDefault();
-        const nextMuted = !usePackStore.getState().tuning.muted;
+        const nextMuted = !st.tuning.muted;
         updateTuning({ muted: nextMuted });
-        soundEngine.setVolume(usePackStore.getState().tuning.masterVolume, nextMuted);
+        soundEngine.setVolume(st.tuning.masterVolume, nextMuted);
       } else if ((e.key === 'f' || e.key === 'F' || e.code === 'KeyF') && fullscreenSupported && !isStandalone) {
         e.preventDefault();
         void toggleFullscreen();
@@ -96,6 +115,7 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
     isStandalone,
     navigateInspected,
     onToggleTuning,
+    placeShowcasedCard,
     setInspectedCard,
     toggleFullscreen,
     updateTuning,
@@ -239,13 +259,21 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
     hintPrimary = 'Pull the right-edge gilded tab downward — or flick briskly to rip it free.';
     hintSub = 'Side-zip tear seam · release carries momentum';
   } else if (phase === 'CARDS_REVEALING') {
-    const nextIdx = revealedCardIds.length;
-    const total = activeCards.length;
-    if (nextIdx < total) {
-      hintPrimary = 'Tap to flip, or swipe right / up to slow-roll peek.';
-      hintSub = `Card ${nextIdx + 1} of ${total} · pull further or flick to flip`;
+    if (showcasedInstance) {
+      hintPrimary = showcasedInstance.card.name;
+      hintSub = `${showcasedInstance.card.rarity.toUpperCase()} · ${formatTreatmentLabel(
+        showcasedInstance.frameTreatment,
+        showcasedInstance.isGildedFoil,
+      )} · Tap anywhere or press Space to place on table`;
     } else {
-      hintPrimary = 'Settling cards onto the playmat…';
+      const nextIdx = revealedCardIds.length;
+      const total = activeCards.length;
+      if (nextIdx < total) {
+        hintPrimary = 'Tap to flip, or swipe right / up to slow-roll peek.';
+        hintSub = `Card ${nextIdx + 1} of ${total} · pull further or flick to flip`;
+      } else {
+        hintPrimary = 'Settling cards onto the playmat…';
+      }
     }
   } else if (phase === 'PACK_SUMMARY') {
     if (inspectedInstance) {
@@ -383,6 +411,43 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
           )}
         </div>
       </div>
+
+      {revealCallout && inspectedCardId === null && (
+        <>
+          {revealCallout.isSpecial && (
+            <div
+              key={`flash-${revealCallout.id}`}
+              className={`reveal-vignette-flash is-${revealCallout.tier}`}
+              aria-hidden="true"
+            />
+          )}
+          <div
+            key={`callout-${revealCallout.id}`}
+            className={`reveal-callout is-${revealCallout.tier}${revealCallout.isSpecial ? '' : ' is-plain'}${showcasedCardId ? ' is-showcased' : ''}`}
+            aria-live="polite"
+          >
+            {revealCallout.isSpecial ? (
+              <>
+                <div className="reveal-callout-banner">
+                  <span className="reveal-callout-rule" aria-hidden="true" />
+                  <span className="reveal-callout-badge">{revealCallout.badge}</span>
+                  <span className="reveal-callout-rule" aria-hidden="true" />
+                </div>
+                <p className="reveal-callout-name">{revealCallout.cardName}</p>
+                {revealCallout.treatment && (
+                  <p className="reveal-callout-treatment">{revealCallout.treatment}</p>
+                )}
+              </>
+            ) : (
+              <div className="reveal-callout-plain-row">
+                <span className="reveal-callout-plain-badge">{revealCallout.badge}</span>
+                <span className="reveal-callout-plain-sep" aria-hidden="true">·</span>
+                <span className="reveal-callout-plain-name">{revealCallout.cardName}</span>
+              </div>
+            )}
+          </div>
+        </>
+      )}
 
       {phase === 'BOX_EMPTY' && (
         <div className="hud-empty-cta">

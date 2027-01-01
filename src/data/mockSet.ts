@@ -482,8 +482,9 @@ function pickExcluding(
  * - Composition: 3 Common, 2 Uncommon, 1 Rare (80%) or Mythic (20%),
  *   1 Guaranteed Bonus (40% Borderless, 35% Grimoire Showcase, 25% Gilded Foil),
  *   and ~15% optional Double-Hit (Rare/Mythic in Borderless/Showcase + Gilded Foil).
- * - Each card keeps its designated 2-row spreadIndex (0..7) so heroes land cleanly
- *   in the bottom hero row, then the flip order (slotIndex) is Fisher-Yates shuffled.
+ * - Cards are Fisher-Yates shuffled and assigned sequential slotIndex and
+ *   spreadIndex (0..7) so every card lands on the table in exact pulled order
+ *   (pulls 1–4 across the top arc left-to-right, pulls 5–7/8 across the bottom row).
  */
 export function generatePack(options: GeneratePackOptions = {}): PackCardInstance[] {
   const packId = options.packId ?? `pack-${Date.now()}`;
@@ -660,6 +661,7 @@ export function generatePack(options: GeneratePackOptions = {}): PackCardInstanc
   }
   instances.forEach((inst, idx) => {
     inst.slotIndex = idx;
+    inst.spreadIndex = idx;
   });
 
   return instances;
