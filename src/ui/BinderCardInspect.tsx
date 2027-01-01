@@ -31,11 +31,13 @@ interface VariantChoice {
 
 function formatTreatmentBadge(treatment: CardFrameTreatment, isFoil: boolean): string {
   const base =
-    treatment === 'borderless'
-      ? 'Full-Bleed Borderless'
-      : treatment === 'showcase'
-        ? 'Grimoire Showcase'
-        : 'Standard Frame';
+    treatment === 'hero'
+      ? 'Hero Portrait'
+      : treatment === 'borderless'
+        ? 'Full-Bleed Borderless'
+        : treatment === 'showcase'
+          ? 'Grimoire Showcase'
+          : 'Standard Frame';
   return isFoil ? `${base} · Gilded Foil` : base;
 }
 
@@ -55,6 +57,9 @@ function buildVariantChoices(
   }
   if (card.supportsShowcase) {
     candidates.push(['showcase', false], ['showcase', true]);
+  }
+  if (card.heroArtId) {
+    candidates.push(['hero', false], ['hero', true]);
   }
 
   return candidates.map(([treatment, isFoil]) => {
@@ -389,9 +394,21 @@ export function BinderCardInspect({
                 );
               })}
             </div>
-            {card.altArtId && (
+            {(card.altArtId || card.borderlessArtId || card.heroArtId) && (
               <p className="binder-ledger-alt-note">
-                {card.altArtId === card.artId ? (
+                {card.borderlessArtId && card.heroArtId ? (
+                  <>
+                    Features two <em>Living Ink</em> illustrations (Grimoire Showcase &amp; Full-Bleed Borderless) plus a flagship <em>Stylized Hero Portrait</em> chase plate.
+                  </>
+                ) : card.heroArtId && card.altArtId && card.heroArtId !== card.altArtId ? (
+                  <>
+                    Features both a <em>Living Ink</em> illustration (Grimoire Showcase &amp; Borderless) and a flagship <em>Stylized Hero Portrait</em> chase plate.
+                  </>
+                ) : card.heroArtId ? (
+                  <>
+                    Flagship <em>Stylized Hero Portrait</em> chase illustration available in Hero Portrait, Borderless &amp; Grimoire Showcase pulls.
+                  </>
+                ) : card.altArtId === card.artId ? (
                   <>
                     Painted in the <em>Living Ink</em> showcase style — full-bleed vertical plate shines in Borderless &amp; Grimoire Showcase pulls.
                   </>

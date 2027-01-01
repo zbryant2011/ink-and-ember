@@ -7,9 +7,9 @@ import type {
 } from './types';
 
 /**
- * Ink & Ember — Unified Initial Card Set (50 Cards: 001–050)
- * 17 Common · 14 Uncommon · 13 Rare · 6 Mythic
- * 25 Living Ink / Alt-Art plates (including 6 primary Living Ink showcase plates).
+ * Ink & Ember — Unified Initial Card Set (52 Cards: 001–052)
+ * 17 Common · 14 Uncommon · 13 Rare · 8 Mythic
+ * 27 dedicated alt-art / hero-portrait chase cards (27 Living Ink plates + 3 Stylized Hero Portrait plates).
  * setNumber denominators are derived dynamically from RAW_CARDS.length.
  */
 const RAW_CARDS: Array<Omit<CardDefinition, 'setNumber'>> = [
@@ -369,6 +369,8 @@ const RAW_CARDS: Array<Omit<CardDefinition, 'setNumber'>> = [
     flavorText: '“The world didn’t end at the fog line. It was just waiting for someone to glide across.”',
     artId: 'card_art_030',
     altArtId: 'card_alt_030',
+    borderlessArtId: 'card_alt_030_2',
+    heroArtId: 'card_hero_030',
     paletteAccent: '#D89A48',
     supportsBorderless: true,
     supportsShowcase: true,
@@ -617,6 +619,36 @@ const RAW_CARDS: Array<Omit<CardDefinition, 'setNumber'>> = [
     supportsBorderless: true,
     supportsShowcase: true,
   },
+
+  // ── Set 01 Lead Protagonists — Standalone Mythics (051–052) ──────────────
+  {
+    id: 'solenne-wind-rider',
+    name: 'Solenne, Wind-Rider of the Mist-Wall',
+    essenceCost: 4,
+    typeLine: 'Mythic Hero — Wayfarer',
+    rarity: 'mythic',
+    flavorText: 'A map only tells you where yesterday’s tide stood. Step into the updraft, and the horizon writes itself.',
+    artId: 'card_art_051',
+    altArtId: 'card_alt_051',
+    heroArtId: 'card_hero_051',
+    paletteAccent: '#D89A48',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'kestrel-sun-hawk',
+    name: 'Kestrel, Sun-Hawk of the Rim',
+    essenceCost: 3,
+    typeLine: 'Mythic Companion — Wayfarer',
+    rarity: 'mythic',
+    flavorText: 'Compass needles spin madly in a Mist Tide. Kestrel simply banks into the sun-break and expects you to keep up.',
+    artId: 'card_art_052',
+    altArtId: 'card_hero_052',
+    heroArtId: 'card_hero_052',
+    paletteAccent: '#C97A32',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
 ];
 
 const TOTAL_CARDS_STR = String(RAW_CARDS.length).padStart(3, '0');
@@ -758,6 +790,10 @@ export function generatePack(options: GeneratePackOptions = {}): PackCardInstanc
     bonusTreatment = 'showcase';
     bonusFoil = rng() < 0.35;
     bonusRarity = rng() < 0.3 ? 'mythic' : 'rare';
+  } else if (override === 'hero_portrait') {
+    bonusTreatment = 'hero';
+    bonusFoil = rng() < 0.5;
+    bonusRarity = 'mythic';
   } else if (override === 'gilded_foil') {
     bonusTreatment = rng() < 0.5 ? 'borderless' : 'showcase';
     bonusFoil = true;
@@ -811,7 +847,10 @@ export function generatePack(options: GeneratePackOptions = {}): PackCardInstanc
   }
 
   let bonusPool = BY_RARITY[bonusRarity];
-  if (bonusTreatment === 'borderless') {
+  if (bonusTreatment === 'hero') {
+    const supported = bonusPool.filter((c) => Boolean(c.heroArtId));
+    if (supported.length > 0) bonusPool = supported;
+  } else if (bonusTreatment === 'borderless') {
     const supported = bonusPool.filter((c) => c.supportsBorderless);
     if (supported.length > 0) bonusPool = supported;
   } else if (bonusTreatment === 'showcase') {
@@ -822,6 +861,19 @@ export function generatePack(options: GeneratePackOptions = {}): PackCardInstanc
   const bonusCard = pickExcluding(bonusPool, heroIds, rng);
   if (
     override === 'none' &&
+    bonusTreatment === 'borderless' &&
+    bonusCard.heroArtId &&
+    rng() < 0.5
+  ) {
+    bonusTreatment = 'hero';
+  } else if (
+    override === 'mythic_climax' &&
+    bonusCard.heroArtId &&
+    rng() < 0.5
+  ) {
+    bonusTreatment = 'hero';
+  } else if (
+    override === 'none' &&
     bonusFoil &&
     bonusTreatment === 'standard' &&
     bonusCard.supportsBorderless &&
@@ -829,10 +881,18 @@ export function generatePack(options: GeneratePackOptions = {}): PackCardInstanc
     (bonusRarity === 'rare' || bonusRarity === 'mythic' || Boolean(bonusCard.altArtId)) &&
     rng() < 0.35
   ) {
-    bonusTreatment = rng() < 0.5 ? 'borderless' : 'showcase';
+    if (bonusCard.heroArtId) {
+      const r = rng();
+      bonusTreatment = r < 1 / 3 ? 'borderless' : r < 2 / 3 ? 'showcase' : 'hero';
+    } else {
+      bonusTreatment = rng() < 0.5 ? 'borderless' : 'showcase';
+    }
   }
 
   // Guarantee alt-art frames only land on cards supporting them
+  if (bonusTreatment === 'hero' && !bonusCard.heroArtId) {
+    bonusTreatment = bonusCard.supportsBorderless ? 'borderless' : 'standard';
+  }
   if (bonusTreatment === 'borderless' && !bonusCard.supportsBorderless) {
     bonusTreatment = 'standard';
   }
@@ -859,7 +919,14 @@ export function generatePack(options: GeneratePackOptions = {}): PackCardInstanc
   if (spawnDoubleHit) {
     const doubleRarity: Rarity = rng() < 0.4 ? 'mythic' : 'rare';
     const doubleCard = pickExcluding(BY_RARITY[doubleRarity], heroIds, rng);
-    const doubleTreatment: CardFrameTreatment = rng() < 0.5 ? 'borderless' : 'showcase';
+    const doubleTreatment: CardFrameTreatment = doubleCard.heroArtId
+      ? (() => {
+          const r = rng();
+          return r < 1 / 3 ? 'borderless' : r < 2 / 3 ? 'showcase' : 'hero';
+        })()
+      : rng() < 0.5
+        ? 'borderless'
+        : 'showcase';
     instances.push({
       instanceId: `${packId}-s7-${doubleCard.id}`,
       card: doubleCard,

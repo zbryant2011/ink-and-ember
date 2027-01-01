@@ -86,9 +86,34 @@ export function subscribeTextureRefresh(listener: () => void): () => void {
   };
 }
 
-function getCardArtKey(card: CardDefinition, preferAlt = false): TextureAssetKey | null {
-  if (preferAlt && card.altArtId && card.altArtId in ASSET_MANIFEST.textures) {
-    return card.altArtId as TextureAssetKey;
+export function getCardArtKey(
+  card: CardDefinition,
+  treatment: CardFrameTreatment = 'standard',
+): TextureAssetKey | null {
+  if (treatment === 'hero') {
+    if (card.heroArtId && card.heroArtId in ASSET_MANIFEST.textures) {
+      return card.heroArtId as TextureAssetKey;
+    }
+    if (card.altArtId && card.altArtId in ASSET_MANIFEST.textures) {
+      return card.altArtId as TextureAssetKey;
+    }
+  } else if (treatment === 'borderless') {
+    if (card.borderlessArtId && card.borderlessArtId in ASSET_MANIFEST.textures) {
+      return card.borderlessArtId as TextureAssetKey;
+    }
+    if (card.altArtId && card.altArtId in ASSET_MANIFEST.textures) {
+      return card.altArtId as TextureAssetKey;
+    }
+    if (card.heroArtId && card.heroArtId in ASSET_MANIFEST.textures) {
+      return card.heroArtId as TextureAssetKey;
+    }
+  } else if (treatment === 'showcase') {
+    if (card.altArtId && card.altArtId in ASSET_MANIFEST.textures) {
+      return card.altArtId as TextureAssetKey;
+    }
+    if (card.heroArtId && card.heroArtId in ASSET_MANIFEST.textures) {
+      return card.heroArtId as TextureAssetKey;
+    }
   }
   return card.artId in ASSET_MANIFEST.textures ? (card.artId as TextureAssetKey) : null;
 }
@@ -319,7 +344,7 @@ function drawAlchemicalArt(
   ctx.clip();
 
   const cx = x + w * 0.5;
-  const cy = treatment === 'borderless' ? y + h * 0.42 : y + h * 0.5;
+  const cy = treatment === 'borderless' || treatment === 'hero' ? y + h * 0.42 : y + h * 0.5;
   const minDim = Math.min(w, h);
   const accent = card.paletteAccent;
 
@@ -350,7 +375,7 @@ function drawAlchemicalArt(
   for (let i = 0; i < 64; i++) {
     const px = x + rng() * w;
     const py = y + rng() * h;
-    const pr = 1 + rng() * (treatment === 'borderless' ? 3.5 : 2.5);
+    const pr = 1 + rng() * (treatment === 'borderless' || treatment === 'hero' ? 3.5 : 2.5);
     ctx.fillStyle =
       treatment === 'showcase'
         ? `rgba(42,26,16,${0.08 + rng() * 0.12})`
@@ -886,7 +911,7 @@ function renderStandardCard(
   const H = CARD_CANVAS_HEIGHT;
   const pal = RARITY_PALETTE[card.rarity];
 
-  const artKey = getCardArtKey(card);
+  const artKey = getCardArtKey(card, 'standard');
   const artImg = artKey ? requestManifestImage(artKey, onAssetLoad) : null;
   const frameImg = requestManifestImage(getStandardFrameKey(card.rarity), onAssetLoad);
 
@@ -1129,19 +1154,20 @@ function renderBorderlessCard(
   card: CardDefinition,
   isFoil: boolean,
   onAssetLoad: () => void,
+  isHeroPortrait = false,
 ): void {
   const W = CARD_CANVAS_WIDTH;
   const H = CARD_CANVAS_HEIGHT;
   const pal = RARITY_PALETTE[card.rarity];
 
-  const artKey = getCardArtKey(card, true);
+  const artKey = getCardArtKey(card, isHeroPortrait ? 'hero' : 'borderless');
   const artImg = artKey ? requestManifestImage(artKey, onAssetLoad) : null;
 
   // Edge-to-edge full-bleed art
   if (artImg) {
     drawImageCover(ctx, artImg, 0, 0, W, H, 0.42);
   } else {
-    drawAlchemicalArt(ctx, card, 0, 0, W, H, 'borderless');
+    drawAlchemicalArt(ctx, card, 0, 0, W, H, isHeroPortrait ? 'hero' : 'borderless');
   }
 
   // Top feathered dark scrim for legible ivory title
@@ -1161,16 +1187,50 @@ function renderBorderlessCard(
   ctx.fillStyle = botScrim;
   ctx.fillRect(0, 820, W, H - 820);
 
-  // Subtle gilded hairline border + corner ticks
-  ctx.strokeStyle = pal.borderLight;
-  ctx.lineWidth = 4;
-  roundRectPath(ctx, 26, 26, W - 52, H - 52, 26);
-  ctx.stroke();
+  // Subtle gilded hairline border + corner accents (elevated warm gold double hairline on Hero Portraits)
+  if (isHeroPortrait) {
+    ctx.strokeStyle = '#F8D684';
+    ctx.lineWidth = 4.5;
+    roundRectPath(ctx, 26, 26, W - 52, H - 52, 26);
+    ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(243,210,138,0.45)';
-  ctx.lineWidth = 2;
-  roundRectPath(ctx, 40, 40, W - 80, H - 80, 18);
-  ctx.stroke();
+    ctx.strokeStyle = 'rgba(246, 177, 106, 0.65)';
+    ctx.lineWidth = 2.5;
+    roundRectPath(ctx, 40, 40, W - 80, H - 80, 18);
+    ctx.stroke();
+
+    const diamondPts: Array<[number, number]> = [
+      [40, 40],
+      [W - 40, 40],
+      [40, H - 40],
+      [W - 40, H - 40],
+    ];
+    ctx.save();
+    ctx.fillStyle = '#F8D684';
+    ctx.strokeStyle = '#2B190A';
+    ctx.lineWidth = 1.5;
+    for (const [dx, dy] of diamondPts) {
+      ctx.beginPath();
+      ctx.moveTo(dx, dy - 7);
+      ctx.lineTo(dx + 7, dy);
+      ctx.lineTo(dx, dy + 7);
+      ctx.lineTo(dx - 7, dy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else {
+    ctx.strokeStyle = pal.borderLight;
+    ctx.lineWidth = 4;
+    roundRectPath(ctx, 26, 26, W - 52, H - 52, 26);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(243,210,138,0.45)';
+    ctx.lineWidth = 2;
+    roundRectPath(ctx, 40, 40, W - 80, H - 80, 18);
+    ctx.stroke();
+  }
 
   // Header
   ctx.fillStyle = '#F7ECDA';
@@ -1232,7 +1292,17 @@ function renderBorderlessCard(
   ctx.textAlign = 'left';
   ctx.fillText(`INK & EMBER · ${card.setNumber}`, 76, H - 62);
   ctx.textAlign = 'right';
-  ctx.fillText(isFoil ? 'BORDERLESS · GILDED' : 'BORDERLESS ALT-ART', W - 76, H - 62);
+  ctx.fillText(
+    isHeroPortrait
+      ? isFoil
+        ? 'HERO PORTRAIT · GILDED'
+        : 'HERO PORTRAIT'
+      : isFoil
+        ? 'BORDERLESS · GILDED'
+        : 'BORDERLESS ALT-ART',
+    W - 76,
+    H - 62,
+  );
 }
 
 function renderShowcaseCard(
@@ -1245,7 +1315,7 @@ function renderShowcaseCard(
   const H = CARD_CANVAS_HEIGHT;
   const pal = RARITY_PALETTE[card.rarity];
 
-  const artKey = getCardArtKey(card, true);
+  const artKey = getCardArtKey(card, 'showcase');
   const artImg = artKey ? requestManifestImage(artKey, onAssetLoad) : null;
   const showcaseFrameImg = requestManifestImage('card_frame_showcase', onAssetLoad);
 
@@ -1493,8 +1563,10 @@ export function getCardFrontTexture(instance: PackCardInstance): THREE.CanvasTex
 
   const redraw = () => {
     ctx.clearRect(0, 0, CARD_CANVAS_WIDTH, CARD_CANVAS_HEIGHT);
-    if (instance.frameTreatment === 'borderless') {
-      renderBorderlessCard(ctx, instance.card, instance.isGildedFoil, redraw);
+    if (instance.frameTreatment === 'hero') {
+      renderBorderlessCard(ctx, instance.card, instance.isGildedFoil, redraw, true);
+    } else if (instance.frameTreatment === 'borderless') {
+      renderBorderlessCard(ctx, instance.card, instance.isGildedFoil, redraw, false);
     } else if (instance.frameTreatment === 'showcase') {
       renderShowcaseCard(ctx, instance.card, instance.isGildedFoil, redraw);
     } else {
@@ -1528,8 +1600,10 @@ export function renderCardFaceToCanvas(
   ctx.clearRect(0, 0, w, h);
   ctx.save();
   ctx.scale(w / CARD_CANVAS_WIDTH, h / CARD_CANVAS_HEIGHT);
-  if (frameTreatment === 'borderless') {
-    renderBorderlessCard(ctx, card, isGildedFoil, onAssetLoad);
+  if (frameTreatment === 'hero') {
+    renderBorderlessCard(ctx, card, isGildedFoil, onAssetLoad, true);
+  } else if (frameTreatment === 'borderless') {
+    renderBorderlessCard(ctx, card, isGildedFoil, onAssetLoad, false);
   } else if (frameTreatment === 'showcase') {
     renderShowcaseCard(ctx, card, isGildedFoil, onAssetLoad);
   } else {
@@ -1598,7 +1672,7 @@ export function getFoilMaskTexture(treatment: CardFrameTreatment): THREE.CanvasT
         ctx.fillStyle = '#000000';
         ctx.fillRect(112, 954, 800, 386);
       }
-    } else if (treatment === 'borderless') {
+    } else if (treatment === 'borderless' || treatment === 'hero') {
       ctx.strokeStyle = '#FFFFFF';
       ctx.lineWidth = 14;
       roundRectPath(ctx, 26, 26, W - 52, H - 52, 26);

@@ -1877,6 +1877,11 @@ body,
   background: #eb8544;
 }
 
+.binder-variant-dots i.is-hero {
+  background: #ff9d42;
+  box-shadow: 0 0 4px rgba(255, 157, 66, 0.85);
+}
+
 .binder-variant-dots i.is-foil {
   background: #f8d46c;
   box-shadow: 0 0 4px rgba(248, 212, 108, 0.9);

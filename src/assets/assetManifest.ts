@@ -70,7 +70,7 @@ export const ASSET_MANIFEST = {
     binder_page: { path: '/assets/binder/binder_page.webp', enabled: true },
     binder_crest: { path: '/assets/binder/binder_crest.webp', enabled: true },
 
-    // Unified Initial Set — Standard Card Art (001–050, 44 plates)
+    // Unified Initial Set — Standard Card Art (001–052, 46 plates)
     card_art_001: { path: '/assets/cards/art/card_001_pip.webp', enabled: true },
     card_art_002: { path: '/assets/cards/art/card_002_maren.webp', enabled: true },
     card_art_003: { path: '/assets/cards/art/card_003_toby.webp', enabled: true },
@@ -115,8 +115,10 @@ export const ASSET_MANIFEST = {
     card_art_046: { path: '/assets/cards/art/card_046_salt_rim_drift_market.webp', enabled: true },
     card_art_047: { path: '/assets/cards/art/card_047_salt_the_ember_core.webp', enabled: true },
     card_art_048: { path: '/assets/cards/art/card_048_counterfeit_wax_and_mistlure.webp', enabled: true },
+    card_art_051: { path: '/assets/cards/art/card_051_solenne_wind_rider.webp', enabled: true },
+    card_art_052: { path: '/assets/cards/art/card_052_kestrel_sun_hawk.webp', enabled: true },
 
-    // Unified Initial Set — Living Ink / Alt-Art Plates (25 plates)
+    // Unified Initial Set — Living Ink / Alt-Art Plates (27 plates)
     card_alt_002: { path: '/assets/cards/alt_art/card_002_maren_alt.webp', enabled: true },
     card_alt_004: { path: '/assets/cards/alt_art/card_004_bramble_alt.webp', enabled: true },
     card_alt_013: { path: '/assets/cards/alt_art/card_013_halima_alt.webp', enabled: true },
@@ -130,6 +132,7 @@ export const ASSET_MANIFEST = {
     card_alt_028: { path: '/assets/cards/alt_art/card_028_aurelia_alt.webp', enabled: true },
     card_alt_029: { path: '/assets/cards/alt_art/card_029_calder_alt.webp', enabled: true },
     card_alt_030: { path: '/assets/cards/alt_art/card_030_solenne_and_kestrel_alt.webp', enabled: true },
+    card_alt_030_2: { path: '/assets/cards/alt_art/card_030_solenne_and_kestrel_alt_2.webp', enabled: true },
     card_alt_032: { path: '/assets/cards/alt_art/card_032_orrin_of_the_ash_boughs_alt.webp', enabled: true },
     card_alt_033: { path: '/assets/cards/alt_art/card_033_kethra_kilnspire_factor_alt.webp', enabled: true },
     card_alt_034: { path: '/assets/cards/alt_art/card_034_sable_wing_yaro_alt.webp', enabled: true },
@@ -142,6 +145,12 @@ export const ASSET_MANIFEST = {
     card_alt_046: { path: '/assets/cards/alt_art/card_046_salt_rim_drift_market_alt.webp', enabled: true },
     card_alt_049: { path: '/assets/cards/alt_art/card_049_brass_chronicle_of_kilnspire_alt.webp', enabled: true },
     card_alt_050: { path: '/assets/cards/alt_art/card_050_flare_of_the_molten_ledger_alt.webp', enabled: true },
+    card_alt_051: { path: '/assets/cards/alt_art/card_051_solenne_wind_rider_alt.webp', enabled: true },
+
+    // Unified Initial Set — Stylized Hero Portrait Chase Plates (3 plates)
+    card_hero_030: { path: '/assets/cards/alt_art/card_030_solenne_and_kestrel_hero.webp', enabled: true },
+    card_hero_051: { path: '/assets/cards/alt_art/card_051_solenne_wind_rider_hero.webp', enabled: true },
+    card_hero_052: { path: '/assets/cards/alt_art/card_052_kestrel_sun_hawk_hero.webp', enabled: true },
   } satisfies Record<string, ManifestEntry>,
 
   audioOverrides: {

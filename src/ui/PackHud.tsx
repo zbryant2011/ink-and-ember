@@ -15,9 +15,15 @@ interface PackHudProps {
 
 function formatTreatmentLabel(treatment: string, isFoil: boolean): string {
   const parts: string[] = [];
-  if (treatment === 'borderless') parts.push('Full-Bleed Borderless');
-  else if (treatment === 'showcase') parts.push('Grimoire Showcase');
-  else parts.push('Standard Frame');
+  if (treatment === 'hero') {
+    parts.push('Hero Portrait');
+  } else if (treatment === 'borderless') {
+    parts.push('Full-Bleed Borderless');
+  } else if (treatment === 'showcase') {
+    parts.push('Grimoire Showcase');
+  } else {
+    parts.push('Standard Frame');
+  }
   if (isFoil) parts.push('Gilded Foil');
   return parts.join(' · ');
 }

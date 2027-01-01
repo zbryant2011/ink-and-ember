@@ -320,7 +320,11 @@ function PageSurface({
                   </div>
                   <span className={`binder-empty-diamond is-${slot.card.rarity}`} />
                   <span className="binder-empty-name">
-                    {slot.isSpecialChase ? 'Living Ink Chase' : slot.card.name}
+                    {slot.isSpecialChase
+                      ? slot.card.heroArtId
+                        ? 'Hero Portrait Chase'
+                        : 'Living Ink Chase'
+                      : slot.card.name}
                   </span>
                 </div>
               </button>
@@ -372,17 +376,22 @@ function PageSurface({
                     {slot.summary.ownedVariants.some((v) => v.frameTreatment === 'borderless') && (
                       <i className="is-borderless" title="Borderless" />
                     )}
+                    {slot.summary.ownedVariants.some((v) => v.frameTreatment === 'hero') && (
+                      <i className="is-hero" title="Hero Portrait" />
+                    )}
                     {slot.summary.hasFoil && <i className="is-foil" title="Gilded Foil" />}
                   </span>
                 )}
 
                 {viewMode === 'collected' && (treatment !== 'standard' || isFoil) && (
                   <span className="binder-owned-tag">
-                    {treatment === 'borderless'
-                      ? 'Alt'
-                      : treatment === 'showcase'
-                        ? 'Show'
-                        : 'Foil'}
+                    {treatment === 'hero'
+                      ? 'Hero'
+                      : treatment === 'borderless'
+                        ? 'Alt'
+                        : treatment === 'showcase'
+                          ? 'Show'
+                          : 'Foil'}
                   </span>
                 )}
               </div>
@@ -604,7 +613,9 @@ export function CollectionBinder() {
     soundEngine.unlock();
     soundEngine.playCardSnapBack();
     const label = slot.isSpecialChase
-      ? `${slot.card.setNumber} · ${slot.card.name} — Living Ink alt-art still sealed in Set 01.`
+      ? slot.card.heroArtId
+        ? `${slot.card.setNumber} · ${slot.card.name} — Stylized Hero Portrait chase still sealed in Set 01.`
+        : `${slot.card.setNumber} · ${slot.card.name} — Living Ink alt-art still sealed in Set 01.`
       : `${slot.card.setNumber} · ${slot.card.name} — Still sealed in Set 01: First Pour.`;
     showToast(label);
   };

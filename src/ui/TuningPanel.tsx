@@ -23,6 +23,7 @@ const OVERRIDE_OPTIONS: Record<string, DebugPackOverride> = {
   'Mythic Climax': 'mythic_climax',
   'Borderless Bonus': 'borderless_bonus',
   'Grimoire Showcase': 'grimoire_showcase',
+  'Hero Portrait Chase': 'hero_portrait',
   'Gilded Foil': 'gilded_foil',
   '8-Card Double-Hit': 'double_hit',
 };
