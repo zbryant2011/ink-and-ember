@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ASSET_MANIFEST } from '../src/assets/assetManifest';
 import { generatePack, MOCK_SET } from '../src/data/mockSet';
-import { getCardEscalationTier, getCardGuildCircle } from '../src/data/types';
+import { formatFlavorQuote, getCardEscalationTier, getCardGuildCircle } from '../src/data/types';
 
 function createSeededRng(seed: number): () => number {
   let state = seed >>> 0;
@@ -28,6 +28,8 @@ describe('MOCK_SET integrity', () => {
       const expectedSetNumber = `${String(index + 1).padStart(3, '0')}/050`;
       expect(card.setNumber).toBe(expectedSetNumber);
       expect(card.setNumber).toMatch(/^\d{3}\/050$/);
+      expect(card.rulesText, `Expected placeholder rulesText removed on ${card.id}`).toBeUndefined();
+      expect(card.flavorText.trim().length, `Missing flavorText on ${card.id}`).toBeGreaterThan(0);
 
       const suffix = card.typeLine.split('—').pop()?.trim();
       expect(getCardGuildCircle(card), `Circle mismatch on ${card.id}`).toBe(suffix);
@@ -312,5 +314,26 @@ describe('getCardEscalationTier', () => {
         isGildedFoil: false,
       }),
     ).toBe('mythic_bonus');
+  });
+});
+
+describe('formatFlavorQuote', () => {
+  it('wraps plain flavor text in curly quotes without double-quoting pre-quoted strings', () => {
+    expect(formatFlavorQuote('A quiet ember lasts the night.')).toBe('“A quiet ember lasts the night.”');
+    expect(formatFlavorQuote('  “Already quoted.”  ')).toBe('“Already quoted.”');
+    expect(formatFlavorQuote('"Straight quotes too."')).toBe('“Straight quotes too.”');
+
+    const tomas = MOCK_SET.find((c) => c.id === 'tomas-hearth-keep')!;
+    const solenne = MOCK_SET.find((c) => c.id === 'solenne-and-kestrel')!;
+    expect(tomas).toBeDefined();
+    expect(solenne).toBeDefined();
+
+    for (const card of MOCK_SET) {
+      const formatted = formatFlavorQuote(card.flavorText);
+      expect(formatted.startsWith('“')).toBe(true);
+      expect(formatted.endsWith('”')).toBe(true);
+      expect(formatted.startsWith('““'), `Double opening quote on ${card.id}`).toBe(false);
+      expect(formatted.endsWith('””'), `Double closing quote on ${card.id}`).toBe(false);
+    }
   });
 });

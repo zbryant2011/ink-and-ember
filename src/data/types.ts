@@ -18,7 +18,7 @@ export interface CardDefinition {
   essenceCost: number;
   typeLine: string; // e.g. "Reagent — Botanical", "Relic — Brass"
   rarity: Rarity;
-  rulesText: string; // Short 1-2 line evocative effect
+  rulesText?: string; // Optional gameplay utility text (omitted until actual mechanics ship)
   flavorText: string; // Italicized tavern/library lore
   artId: string; // Maps to assetManifest (procedural glyph in Phase 1, PNG/WebP in Phase 2)
   altArtId?: string; // Optional dedicated alt-art painting for Borderless / Showcase pulls
@@ -115,4 +115,10 @@ export function isSpecialtyPull(instance: PackCardInstance): boolean {
     instance.frameTreatment !== 'standard' ||
     instance.slotRole === 'double_hit'
   );
+}
+
+export function formatFlavorQuote(flavorText: string): string {
+  const trimmed = flavorText.trim();
+  const unwrapped = trimmed.replace(/^[“"]+|[”"]+$/g, '');
+  return `“${unwrapped}”`;
 }

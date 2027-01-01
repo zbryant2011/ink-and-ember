@@ -1,6 +1,7 @@
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import {
+  formatFlavorQuote,
   getCardGuildCircle,
   type CardDefinition,
   type CardFrameTreatment,
@@ -349,8 +350,12 @@ export function BinderCardInspect({
 
           <div className="binder-ledger-rule" />
 
-          <p className="binder-ledger-rules">{card.rulesText}</p>
-          <p className="binder-ledger-flavor">&ldquo;{card.flavorText}&rdquo;</p>
+          {card.rulesText?.trim() && (
+            <p className="binder-ledger-rules">{card.rulesText}</p>
+          )}
+          <p className={`binder-ledger-flavor${card.rulesText?.trim() ? '' : ' is-featured'}`}>
+            {formatFlavorQuote(card.flavorText)}
+          </p>
 
           <div className="binder-ledger-rule" />
 

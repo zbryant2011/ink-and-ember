@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { isSpecialtyPull } from '../src/data/types';
 import {
   getInspectOrderCards,
   PACKS_PER_BOX,
@@ -311,5 +312,189 @@ describe('packStore deterministic FSM', () => {
     if (mythicIdx + 1 < cards.length) {
       expect(usePackStore.getState().commitCardFlip(cards[mythicIdx + 1].instanceId)).toBe(true);
     }
+  });
+
+  it('blocks next flip while a specialty card is ascending while still allowing rapid plain flips', () => {
+    const makeRng = (seed: number) => {
+      let s = seed;
+      return () => {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    };
+
+    usePackStore.getState().openBox();
+    usePackStore.getState().completeBoxOpening();
+
+    let foundSeed = -1;
+    let startIdx = -1;
+    for (let seed = 1; seed <= 100; seed++) {
+      usePackStore.getState().forceResetBox();
+      usePackStore.getState().openBox();
+      usePackStore.getState().completeBoxOpening();
+      usePackStore.getState().setDebugOverride('double_hit');
+      usePackStore.getState().commitPackToCenter(makeRng(seed));
+      usePackStore.getState().completeTear();
+      const cards = usePackStore.getState().activeCards;
+      for (let i = 0; i <= cards.length - 4; i++) {
+        if (
+          !isSpecialtyPull(cards[i]) &&
+          !isSpecialtyPull(cards[i + 1]) &&
+          isSpecialtyPull(cards[i + 2])
+        ) {
+          foundSeed = seed;
+          startIdx = i;
+          break;
+        }
+      }
+      if (foundSeed >= 0) break;
+    }
+
+    expect(foundSeed).toBeGreaterThan(0);
+    const cards = usePackStore.getState().activeCards;
+
+    // Flip and land any cards before the plain-plain-specialty run
+    for (let i = 0; i < startIdx; i++) {
+      expect(usePackStore.getState().commitCardFlip(cards[i].instanceId)).toBe(true);
+      expect(usePackStore.getState().markCardLanded(cards[i].instanceId)).toBe(true);
+    }
+
+    // Two plain cards can be flipped rapidly back-to-back without landing first
+    const plainA = cards[startIdx];
+    const plainB = cards[startIdx + 1];
+    expect(usePackStore.getState().commitCardFlip(plainA.instanceId)).toBe(true);
+    expect(usePackStore.getState().pendingShowcaseCardId).toBeNull();
+    expect(usePackStore.getState().commitCardFlip(plainB.instanceId)).toBe(true);
+    expect(usePackStore.getState().pendingShowcaseCardId).toBeNull();
+
+    // Flip specialty card BEFORE landing plainA so we can also verify plainA landing won't clobber its callout
+    const specialty = cards[startIdx + 2];
+    const afterSpecialty = cards[startIdx + 3];
+    expect(usePackStore.getState().commitCardFlip(specialty.instanceId)).toBe(true);
+    expect(usePackStore.getState().pendingShowcaseCardId).toBe(specialty.instanceId);
+    expect(usePackStore.getState().showcasedCardId).toBeNull();
+
+    // Attempting to flip the next card while specialty is still ascending is rejected
+    expect(usePackStore.getState().commitCardFlip(afterSpecialty.instanceId)).toBe(false);
+
+    // Entering showcase transfers ownership from pendingShowcaseCardId to showcasedCardId
+    expect(usePackStore.getState().enterCardShowcase(specialty.instanceId)).toBe(true);
+    expect(usePackStore.getState().pendingShowcaseCardId).toBeNull();
+    expect(usePackStore.getState().showcasedCardId).toBe(specialty.instanceId);
+    const showcaseCallout = usePackStore.getState().revealCallout;
+    expect(showcaseCallout?.cardName).toBe(specialty.card.name);
+
+    // Next card flip stays blocked while showcased
+    expect(usePackStore.getState().commitCardFlip(afterSpecialty.instanceId)).toBe(false);
+
+    // Earlier plain card landing during active showcase preserves showcase state & callout
+    expect(usePackStore.getState().markCardLanded(plainA.instanceId)).toBe(true);
+    expect(usePackStore.getState().showcasedCardId).toBe(specialty.instanceId);
+    expect(usePackStore.getState().revealCallout).toEqual(showcaseCallout);
+    expect(usePackStore.getState().markCardLanded(plainB.instanceId)).toBe(true);
+    expect(usePackStore.getState().revealCallout).toEqual(showcaseCallout);
+
+    // Placing showcased card unlocks flipping and prevents re-entering showcase for that card
+    expect(usePackStore.getState().placeShowcasedCard()).toBe(true);
+    expect(usePackStore.getState().showcasedCardId).toBeNull();
+    expect(usePackStore.getState().enterCardShowcase(specialty.instanceId)).toBe(false);
+    expect(usePackStore.getState().markCardLanded(specialty.instanceId)).toBe(true);
+    expect(usePackStore.getState().commitCardFlip(afterSpecialty.instanceId)).toBe(true);
+  });
+
+  it('handles back-to-back specialty cards cleanly to PACK_SUMMARY and clears pendingShowcaseCardId on resets', () => {
+    const makeRng = (seed: number) => {
+      let s = seed;
+      return () => {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    };
+
+    let foundSeed = -1;
+    let firstSpecialIdx = -1;
+    for (let seed = 1; seed <= 100; seed++) {
+      usePackStore.getState().forceResetBox();
+      usePackStore.getState().openBox();
+      usePackStore.getState().completeBoxOpening();
+      usePackStore.getState().setDebugOverride('double_hit');
+      usePackStore.getState().commitPackToCenter(makeRng(seed));
+      usePackStore.getState().completeTear();
+      const cards = usePackStore.getState().activeCards;
+      for (let i = 0; i <= cards.length - 2; i++) {
+        if (isSpecialtyPull(cards[i]) && isSpecialtyPull(cards[i + 1])) {
+          foundSeed = seed;
+          firstSpecialIdx = i;
+          break;
+        }
+      }
+      if (foundSeed >= 0) break;
+    }
+
+    expect(foundSeed).toBeGreaterThan(0);
+    const cards = usePackStore.getState().activeCards;
+
+    for (let i = 0; i < firstSpecialIdx; i++) {
+      expect(usePackStore.getState().commitCardFlip(cards[i].instanceId)).toBe(true);
+      expect(usePackStore.getState().markCardLanded(cards[i].instanceId)).toBe(true);
+    }
+
+    const specA = cards[firstSpecialIdx];
+    const specB = cards[firstSpecialIdx + 1];
+
+    // Spec A flips -> ascends -> showcases -> user dismisses it
+    expect(usePackStore.getState().commitCardFlip(specA.instanceId)).toBe(true);
+    expect(usePackStore.getState().pendingShowcaseCardId).toBe(specA.instanceId);
+    expect(usePackStore.getState().commitCardFlip(specB.instanceId)).toBe(false);
+    expect(usePackStore.getState().enterCardShowcase(specA.instanceId)).toBe(true);
+    expect(usePackStore.getState().placeShowcasedCard()).toBe(true);
+
+    // User immediately flips Spec B BEFORE Spec A finishes gliding to the table
+    expect(usePackStore.getState().commitCardFlip(specB.instanceId)).toBe(true);
+    expect(usePackStore.getState().pendingShowcaseCardId).toBe(specB.instanceId);
+
+    // Spec A lands while Spec B is pending showcase -> Spec B's pending lock is preserved
+    expect(usePackStore.getState().markCardLanded(specA.instanceId)).toBe(true);
+    expect(usePackStore.getState().pendingShowcaseCardId).toBe(specB.instanceId);
+
+    // Spec B finishes ascent, showcases, is placed, and lands
+    expect(usePackStore.getState().enterCardShowcase(specB.instanceId)).toBe(true);
+    expect(usePackStore.getState().pendingShowcaseCardId).toBeNull();
+    expect(usePackStore.getState().showcasedCardId).toBe(specB.instanceId);
+    expect(usePackStore.getState().placeShowcasedCard()).toBe(true);
+    expect(usePackStore.getState().markCardLanded(specB.instanceId)).toBe(true);
+
+    // Finish the rest of the pack and confirm clean transition to PACK_SUMMARY
+    for (let i = firstSpecialIdx + 2; i < cards.length; i++) {
+      const card = cards[i];
+      expect(usePackStore.getState().commitCardFlip(card.instanceId)).toBe(true);
+      if (isSpecialtyPull(card)) {
+        expect(usePackStore.getState().enterCardShowcase(card.instanceId)).toBe(true);
+        expect(usePackStore.getState().placeShowcasedCard()).toBe(true);
+      }
+      expect(usePackStore.getState().markCardLanded(card.instanceId)).toBe(true);
+    }
+
+    expect(usePackStore.getState().phase).toBe('PACK_SUMMARY');
+    expect(usePackStore.getState().showcasedCardId).toBeNull();
+    expect(usePackStore.getState().pendingShowcaseCardId).toBeNull();
+
+    // Verify commitPackToCenter, dismissFinalSummary, resetBox, and forceResetBox all clear pendingShowcaseCardId
+    usePackStore.setState({ pendingShowcaseCardId: 'stale-id' });
+    expect(usePackStore.getState().commitPackToCenter(makeRng(99))).toBe(true);
+    expect(usePackStore.getState().pendingShowcaseCardId).toBeNull();
+
+    usePackStore.getState().completeTear();
+    usePackStore.setState({ pendingShowcaseCardId: 'stale-id-2' });
+    usePackStore.getState().forceResetBox();
+    expect(usePackStore.getState().pendingShowcaseCardId).toBeNull();
+
+    usePackStore.setState({ phase: 'PACK_SUMMARY', remainingPacks: 0, pendingShowcaseCardId: 'stale-id-3' });
+    expect(usePackStore.getState().dismissFinalSummary()).toBe(true);
+    expect(usePackStore.getState().pendingShowcaseCardId).toBeNull();
+
+    usePackStore.setState({ pendingShowcaseCardId: 'stale-id-4' });
+    expect(usePackStore.getState().resetBox()).toBe(true);
+    expect(usePackStore.getState().pendingShowcaseCardId).toBeNull();
   });
 });
