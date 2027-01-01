@@ -46,6 +46,32 @@ export type DebugPackOverride =
   | 'gilded_foil'
   | 'double_hit';
 
+export type GuildCircle =
+  | 'Hearth'
+  | 'Emberwright'
+  | 'Scribe'
+  | 'Herbalist'
+  | 'Artificer'
+  | 'Wayfarer';
+
+export const GUILD_CIRCLES: GuildCircle[] = [
+  'Hearth',
+  'Emberwright',
+  'Scribe',
+  'Herbalist',
+  'Artificer',
+  'Wayfarer',
+];
+
+export function getCardGuildCircle(card: CardDefinition): GuildCircle {
+  const parts = card.typeLine.split('—');
+  const raw = (parts[parts.length - 1] ?? '').trim();
+  if ((GUILD_CIRCLES as string[]).includes(raw)) {
+    return raw as GuildCircle;
+  }
+  return 'Hearth';
+}
+
 export function getCardEscalationTier(instance: PackCardInstance): EscalationTier {
   const { card, slotRole, frameTreatment, isGildedFoil } = instance;
   const hasAltFrame = frameTreatment !== 'standard';
@@ -60,12 +86,13 @@ export function getCardEscalationTier(instance: PackCardInstance): EscalationTie
 
   if (
     card.rarity === 'rare' ||
-    (card.rarity === 'uncommon' && (hasAltFrame || isGildedFoil))
+    (card.rarity === 'uncommon' && (hasAltFrame || isGildedFoil)) ||
+    (card.rarity === 'common' && hasAltFrame && isGildedFoil)
   ) {
     return 'rare';
   }
 
-  if (card.rarity === 'uncommon' || isGildedFoil) {
+  if (card.rarity === 'uncommon' || isGildedFoil || hasAltFrame) {
     return 'uncommon';
   }
 

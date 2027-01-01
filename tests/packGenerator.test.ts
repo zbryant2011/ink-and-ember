@@ -32,13 +32,20 @@ describe('MOCK_SET integrity', () => {
 
     const highRarity = MOCK_SET.filter((c) => c.rarity === 'rare' || c.rarity === 'mythic');
     expect(highRarity).toHaveLength(9);
-    const altIds = new Set<string>();
     for (const card of highRarity) {
       expect(card.altArtId, `Missing altArtId on ${card.id}`).toBeTruthy();
+    }
+
+    const withAltArt = MOCK_SET.filter((c) => Boolean(c.altArtId));
+    expect(withAltArt).toHaveLength(13);
+    const altIds = new Set<string>();
+    for (const card of withAltArt) {
       expect(card.altArtId! in ASSET_MANIFEST.textures, `Missing manifest key ${card.altArtId}`).toBe(true);
+      expect(card.supportsBorderless, `Expected supportsBorderless on ${card.id}`).toBe(true);
+      expect(card.supportsShowcase, `Expected supportsShowcase on ${card.id}`).toBe(true);
       altIds.add(card.altArtId!);
     }
-    expect(altIds.size).toBe(9);
+    expect(altIds.size).toBe(13);
   });
 });
 

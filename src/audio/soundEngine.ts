@@ -47,6 +47,10 @@ export interface ISoundEngine {
   playCardKerplunk(tier: EscalationTier, opts?: CardKerplunkOptions): void;
   playRevealAudition(tier: EscalationTier, opts?: RevealAuditionOptions): void;
   playTavernWelcome(): void;
+  playPageTurn(direction?: 1 | -1): void;
+  playBinderOpen(): void;
+  playBinderClose(): void;
+  playSleevePull(): void;
   stopAllLoops(): void;
 }
 
@@ -2417,6 +2421,149 @@ class ProceduralSoundEngine implements ISoundEngine {
       reverbSend: 0.56,
       delay: 0.02,
     });
+  }
+
+  playPageTurn(direction: 1 | -1 = 1): void {
+    const startPan = direction >= 0 ? 0.2 : -0.2;
+    const endPan = -startPan;
+
+    // 1. Crisp parchment lift off the stack
+    this.playNoiseBurst({
+      duration: 0.065,
+      attack: 0.008,
+      filterType: 'bandpass',
+      freqStart: 920,
+      freqEnd: 1580,
+      q: 1.15,
+      gainPeak: 0.085,
+      pan: startPan,
+      reverbSend: 0.14,
+    });
+
+    // 2. Smooth heavy folio & sleeve arch sweep
+    this.playNoiseBurst({
+      duration: 0.22,
+      attack: 0.036,
+      filterType: 'bandpass',
+      freqStart: 420,
+      freqEnd: 1120,
+      q: 0.85,
+      gainPeak: 0.14,
+      delay: 0.025,
+      pan: 0,
+      reverbSend: 0.24,
+    });
+
+    // 3. Soft low settle thump as the turning leaf meets the facing page
+    this.playNoiseBurst({
+      duration: 0.085,
+      attack: 0.006,
+      filterType: 'lowpass',
+      freqStart: 480,
+      freqEnd: 190,
+      q: 0.72,
+      gainPeak: 0.12,
+      delay: 0.19,
+      pan: endPan,
+      reverbSend: 0.2,
+    });
+    this.playTone({
+      type: 'sine',
+      freqStart: 112,
+      freqEnd: 52,
+      duration: 0.095,
+      attack: 0.004,
+      gainPeak: 0.085,
+      delay: 0.195,
+      pan: endPan,
+      reverbSend: 0.16,
+    });
+  }
+
+  playBinderOpen(): void {
+    // Brass clasp release + heavy leather cover opening onto the oak table
+    this.playTone({
+      type: 'triangle',
+      freqStart: 185,
+      freqEnd: 92,
+      duration: 0.05,
+      attack: 0.002,
+      gainPeak: 0.09,
+      reverbSend: 0.22,
+    });
+    this.playNoiseBurst({
+      duration: 0.18,
+      attack: 0.018,
+      filterType: 'bandpass',
+      freqStart: 320,
+      freqEnd: 680,
+      q: 0.9,
+      gainPeak: 0.14,
+      delay: 0.03,
+      reverbSend: 0.28,
+    });
+    this.playWoodKnock({
+      bodyHz: 96,
+      cavityHz: 210,
+      duration: 0.11,
+      gainPeak: 0.26,
+      reverb: true,
+    });
+    this.playTone({
+      type: 'sine',
+      freqStart: 88,
+      freqEnd: 40,
+      duration: 0.15,
+      attack: 0.005,
+      gainPeak: 0.16,
+      delay: 0.1,
+      reverbSend: 0.28,
+    });
+  }
+
+  playBinderClose(): void {
+    this.playNoiseBurst({
+      duration: 0.14,
+      attack: 0.014,
+      filterType: 'bandpass',
+      freqStart: 620,
+      freqEnd: 260,
+      q: 0.95,
+      gainPeak: 0.13,
+      reverbSend: 0.22,
+    });
+    this.playWoodKnock({
+      bodyHz: 84,
+      cavityHz: 185,
+      duration: 0.12,
+      gainPeak: 0.3,
+      reverb: true,
+    });
+    this.playTone({
+      type: 'sine',
+      freqStart: 98,
+      freqEnd: 38,
+      duration: 0.14,
+      attack: 0.003,
+      gainPeak: 0.18,
+      delay: 0.075,
+      reverbSend: 0.24,
+    });
+  }
+
+  playSleevePull(): void {
+    // Gentle clear-sleeve slide + crisp cardstock edge whisper
+    this.playNoiseBurst({
+      duration: 0.15,
+      attack: 0.012,
+      filterType: 'bandpass',
+      freqStart: 880,
+      freqEnd: 1760,
+      q: 1.35,
+      gainPeak: 0.095,
+      reverbSend: 0.18,
+    });
+    this.playCardSnapFoley({ gainPeak: 0.08, brightScale: 0.78 });
   }
 
   stopAllLoops(): void {

@@ -9,6 +9,7 @@ import { soundEngine } from '../audio/soundEngine';
 import type { DebugPackOverride } from '../data/types';
 import { refreshAllProceduralAndManifestTextures } from '../render/cardCanvasRenderer';
 import { refreshVfxTextures } from '../scene/ParticleLayer';
+import { useCollectionStore } from '../state/collectionStore';
 import { usePackStore } from '../state/packStore';
 import { DEFAULT_TUNING } from '../state/tuningConfig';
 
@@ -238,6 +239,20 @@ export function TuningPanel({ open }: TuningPanelProps) {
         },
       },
       { collapsed: false },
+    ),
+    'Collection Debug': folder(
+      {
+        'Grant Sample Collection': button(() => {
+          useCollectionStore.getState().unlockSampleCollection();
+        }),
+        'Unlock Full Set + Alt-Arts': button(() => {
+          useCollectionStore.getState().unlockFullCollection();
+        }),
+        'Clear Collection': button(() => {
+          useCollectionStore.getState().clearCollection();
+        }),
+      },
+      { collapsed: true },
     ),
   }));
 

@@ -35,7 +35,10 @@ export const MOCK_SET: CardDefinition[] = [
     rulesText: 'Gather Sun-Dew Blossoms at first thaw to brew one clarifying fever-tonic.',
     flavorText: 'Ten minutes after frost breaks, the whole cliffside turns gold for those quick enough to climb.',
     artId: 'card_art_002',
+    altArtId: 'card_alt_002',
     paletteAccent: '#4A7856',
+    supportsBorderless: true,
+    supportsShowcase: true,
   },
   {
     id: 'toby-dispatch-page',
@@ -59,7 +62,10 @@ export const MOCK_SET: CardDefinition[] = [
     rulesText: 'Stand guard at the oak doorway; reveal stray ash-sprites or counterfeit ink on arrival.',
     flavorText: 'Tomas trusts three bells, two locks, and the notched ear of a very stubborn cat.',
     artId: 'card_art_004',
+    altArtId: 'card_alt_004',
     paletteAccent: '#C87A42',
+    supportsBorderless: true,
+    supportsShowcase: true,
   },
   {
     id: 'oren-tinker-smith',
@@ -169,6 +175,7 @@ export const MOCK_SET: CardDefinition[] = [
     rulesText: 'Shape molten amber optics that throw daylight signal beams twenty leagues across the mist.',
     flavorText: 'Catch the noon sun in a steady wrist and no caravan walks blind at dusk.',
     artId: 'card_art_013',
+    altArtId: 'card_alt_013',
     paletteAccent: '#DF7C34',
     supportsBorderless: true,
     supportsShowcase: true,
@@ -225,6 +232,7 @@ export const MOCK_SET: CardDefinition[] = [
     rulesText: 'Carry an urgent wax-sealed dispatch straight through mountain squalls no glider dares cross.',
     flavorText: 'Hear one tiny brass bell in the rafters and clear the corner window.',
     artId: 'card_art_017',
+    altArtId: 'card_alt_017',
     paletteAccent: '#C8824B',
     supportsBorderless: true,
     supportsShowcase: true,
@@ -569,31 +577,33 @@ export function generatePack(options: GeneratePackOptions = {}): PackCardInstanc
   } else {
     const roll = rng();
     if (roll < 0.4) {
-      // 40% Full-Bleed Borderless (Uncommon / Rare / Mythic)
+      // 40% Full-Bleed Borderless (Common alt-art / Uncommon / Rare / Mythic)
       bonusTreatment = 'borderless';
       bonusFoil = false;
       bonusRarity = pickWeightedRarity(
         [
-          { rarity: 'uncommon', weight: 50 },
-          { rarity: 'rare', weight: 35 },
-          { rarity: 'mythic', weight: 15 },
+          { rarity: 'common', weight: 16 },
+          { rarity: 'uncommon', weight: 38 },
+          { rarity: 'rare', weight: 32 },
+          { rarity: 'mythic', weight: 14 },
         ],
         rng,
       );
     } else if (roll < 0.75) {
-      // 35% Grimoire Showcase Alt-Art Frame (Uncommon / Rare / Mythic)
+      // 35% Grimoire Showcase Alt-Art Frame (Common alt-art / Uncommon / Rare / Mythic)
       bonusTreatment = 'showcase';
       bonusFoil = false;
       bonusRarity = pickWeightedRarity(
         [
-          { rarity: 'uncommon', weight: 50 },
-          { rarity: 'rare', weight: 35 },
-          { rarity: 'mythic', weight: 15 },
+          { rarity: 'common', weight: 16 },
+          { rarity: 'uncommon', weight: 38 },
+          { rarity: 'rare', weight: 32 },
+          { rarity: 'mythic', weight: 14 },
         ],
         rng,
       );
     } else {
-      // 25% Gilded Foil (any rarity; Rare/Mythic can also pair cleanly with alt-art)
+      // 25% Gilded Foil (any rarity; eligible cards can also pair cleanly with alt-art)
       bonusFoil = true;
       bonusRarity = pickWeightedRarity(
         [
@@ -604,16 +614,33 @@ export function generatePack(options: GeneratePackOptions = {}): PackCardInstanc
         ],
         rng,
       );
-      if ((bonusRarity === 'rare' || bonusRarity === 'mythic') && rng() < 0.35) {
-        bonusTreatment = rng() < 0.5 ? 'borderless' : 'showcase';
-      } else {
-        bonusTreatment = 'standard';
-      }
+      bonusTreatment = 'standard';
     }
   }
 
-  const bonusCard = pickExcluding(BY_RARITY[bonusRarity], heroIds, rng);
-  // Guarantee alt-art frames only land on cards supporting them (commons remain standard)
+  let bonusPool = BY_RARITY[bonusRarity];
+  if (bonusTreatment === 'borderless') {
+    const supported = bonusPool.filter((c) => c.supportsBorderless);
+    if (supported.length > 0) bonusPool = supported;
+  } else if (bonusTreatment === 'showcase') {
+    const supported = bonusPool.filter((c) => c.supportsShowcase);
+    if (supported.length > 0) bonusPool = supported;
+  }
+
+  const bonusCard = pickExcluding(bonusPool, heroIds, rng);
+  if (
+    override === 'none' &&
+    bonusFoil &&
+    bonusTreatment === 'standard' &&
+    bonusCard.supportsBorderless &&
+    bonusCard.supportsShowcase &&
+    (bonusRarity === 'rare' || bonusRarity === 'mythic' || Boolean(bonusCard.altArtId)) &&
+    rng() < 0.35
+  ) {
+    bonusTreatment = rng() < 0.5 ? 'borderless' : 'showcase';
+  }
+
+  // Guarantee alt-art frames only land on cards supporting them
   if (bonusTreatment === 'borderless' && !bonusCard.supportsBorderless) {
     bonusTreatment = 'standard';
   }

@@ -47,6 +47,7 @@ const RARITY_PALETTE: Record<
 const cardFrontCache = new Map<string, THREE.CanvasTexture>();
 const foilMaskCache = new Map<CardFrameTreatment, THREE.CanvasTexture>();
 const liveCanvasRedraws = new Set<() => void>();
+const textureRefreshListeners = new Set<() => void>();
 
 let cachedCardBack: THREE.CanvasTexture | null = null;
 let cachedWalnut: THREE.CanvasTexture | null = null;
@@ -65,6 +66,18 @@ let cachedCrinkleMap: THREE.CanvasTexture | null = null;
  */
 export function refreshAllProceduralAndManifestTextures(): void {
   liveCanvasRedraws.forEach((redraw) => redraw());
+  textureRefreshListeners.forEach((listener) => listener());
+}
+
+/**
+ * Subscribes UI canvases (such as the Collector's Binder) to live artMode
+ * refresh notifications so toggling greybox/Phase 2 redraws mounted canvases.
+ */
+export function subscribeTextureRefresh(listener: () => void): () => void {
+  textureRefreshListeners.add(listener);
+  return () => {
+    textureRefreshListeners.delete(listener);
+  };
 }
 
 function getCardArtKey(card: CardDefinition, preferAlt = false): TextureAssetKey | null {
@@ -1339,6 +1352,60 @@ export function getCardFrontTexture(instance: PackCardInstance): THREE.CanvasTex
   redraw();
   cardFrontCache.set(key, tex);
   return tex;
+}
+
+/**
+ * Renders any card face directly onto a 2D HTMLCanvasElement at arbitrary resolution
+ * using the exact same Phase 2 painted / Phase 1 greybox compositors as the 3D scene.
+ */
+export function renderCardFaceToCanvas(
+  canvas: HTMLCanvasElement,
+  card: CardDefinition,
+  frameTreatment: CardFrameTreatment,
+  isGildedFoil: boolean,
+  onAssetLoad: () => void,
+): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.scale(w / CARD_CANVAS_WIDTH, h / CARD_CANVAS_HEIGHT);
+  if (frameTreatment === 'borderless') {
+    renderBorderlessCard(ctx, card, isGildedFoil, onAssetLoad);
+  } else if (frameTreatment === 'showcase') {
+    renderShowcaseCard(ctx, card, isGildedFoil, onAssetLoad);
+  } else {
+    renderStandardCard(ctx, card, isGildedFoil, onAssetLoad);
+  }
+  ctx.restore();
+}
+
+/**
+ * Renders the card back directly onto a 2D HTMLCanvasElement, honoring the
+ * live artMode toggle (Phase 2 painted leather card_back vs procedural fallback).
+ */
+export function renderCardBackToCanvas(
+  canvas: HTMLCanvasElement,
+  onAssetLoad: () => void,
+): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const img = requestManifestImage('card_back', onAssetLoad);
+  if (img) {
+    drawImageCover(ctx, img, 0, 0, w, h);
+    return;
+  }
+
+  const fallback = getCardBackTexture().image as HTMLCanvasElement;
+  ctx.drawImage(fallback, 0, 0, w, h);
 }
 
 /**

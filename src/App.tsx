@@ -11,6 +11,7 @@ import { ParticleLayer } from './scene/ParticleLayer';
 import { TableStage } from './scene/TableStage';
 import { usePackStore } from './state/packStore';
 import { runtimeRefs } from './state/runtimeRefs';
+import { CollectionBinder } from './ui/CollectionBinder';
 import { EntryScreen } from './ui/EntryScreen';
 import { PackHud } from './ui/PackHud';
 import { TuningPanel } from './ui/TuningPanel';
@@ -49,6 +50,8 @@ class SceneErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundar
 
 export default function App() {
   const hasEnteredTavern = usePackStore((s) => s.hasEnteredTavern);
+  const collectionOpen = usePackStore((s) => s.collectionOpen);
+  const openCollection = usePackStore((s) => s.openCollection);
   const returnToEntry = usePackStore((s) => s.returnToEntry);
 
   const [entryMounted, setEntryMounted] = useState(true);
@@ -61,6 +64,13 @@ export default function App() {
     setEntryMounted(true);
     returnToEntry();
   }, [returnToEntry]);
+  const handleOpenCollection = useCallback(() => {
+    setTuningOpen(false);
+    soundEngine.unlock();
+    soundEngine.stopAllLoops();
+    soundEngine.playBinderOpen();
+    openCollection('table');
+  }, [openCollection]);
 
   useEffect(() => {
     preloadOpeningTextures();
@@ -108,7 +118,7 @@ export default function App() {
       <div className="canvas-mount">
         <SceneErrorBoundary>
           <Canvas
-            frameloop={hasEnteredTavern ? 'always' : 'demand'}
+            frameloop={hasEnteredTavern && !collectionOpen ? 'always' : 'demand'}
             shadows
             dpr={[1, 2]}
             gl={{
@@ -139,12 +149,14 @@ export default function App() {
             tuningOpen={tuningOpen}
             onToggleTuning={toggleTuning}
             onReturnToEntry={handleReturnToEntry}
+            onOpenCollection={handleOpenCollection}
           />
-          <TuningPanel open={tuningOpen} />
+          <TuningPanel open={tuningOpen && !collectionOpen} />
         </>
       )}
 
       {entryMounted && <EntryScreen onEntered={handleEntryFinished} />}
+      {collectionOpen && <CollectionBinder />}
     </main>
   );
 }

@@ -1,6 +1,7 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import { useFullscreenState } from '../pwa/displayManager';
+import { getCollectionStats, useCollectionStore } from '../state/collectionStore';
 import { getInspectOrderCards, usePackStore } from '../state/packStore';
 import { runtimeRefs } from '../state/runtimeRefs';
 import { evaluateInspectSwipe } from './inspectSwipe';
@@ -9,6 +10,7 @@ interface PackHudProps {
   tuningOpen: boolean;
   onToggleTuning: () => void;
   onReturnToEntry: () => void;
+  onOpenCollection: () => void;
 }
 
 function formatTreatmentLabel(treatment: string, isFoil: boolean): string {
@@ -20,7 +22,12 @@ function formatTreatmentLabel(treatment: string, isFoil: boolean): string {
   return parts.join(' · ');
 }
 
-export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHudProps) {
+export function PackHud({
+  tuningOpen,
+  onToggleTuning,
+  onReturnToEntry,
+  onOpenCollection,
+}: PackHudProps) {
   const phase = usePackStore((s) => s.phase);
   const totalPacksInBox = usePackStore((s) => s.totalPacksInBox);
   const remainingPacks = usePackStore((s) => s.remainingPacks);
@@ -32,6 +39,10 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
   const showcasedCardId = usePackStore((s) => s.showcasedCardId);
   const revealCallout = usePackStore((s) => s.revealCallout);
   const tuning = usePackStore((s) => s.tuning);
+
+  const variants = useCollectionStore((s) => s.variants);
+  const unseenCount = useCollectionStore((s) => s.unseenCardIds.length);
+  const collectionStats = useMemo(() => getCollectionStats(variants), [variants]);
 
   const updateTuning = usePackStore((s) => s.updateTuning);
   const setInspectedCard = usePackStore((s) => s.setInspectedCard);
@@ -71,13 +82,18 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       const st = usePackStore.getState();
+      if (st.collectionOpen) return;
+      const isFormControl =
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement ||
+        e.target instanceof HTMLTextAreaElement;
       if (
         st.phase === 'CARDS_REVEALING' &&
         st.showcasedCardId !== null &&
         (e.key === ' ' || e.code === 'Space' || e.key === 'Enter' || e.key === 'Escape')
       ) {
+        if (e.key !== 'Escape' && isFormControl) return;
         if (performance.now() >= runtimeRefs.showcaseLockedUntilMs) {
           e.preventDefault();
           e.stopPropagation();
@@ -87,7 +103,10 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
       }
       if (e.key === 'Escape') {
         setInspectedCard(null);
-      } else if (
+        return;
+      }
+      if (isFormControl) return;
+      if (
         (e.key === 'ArrowRight' || e.key === 'ArrowLeft') &&
         st.phase === 'PACK_SUMMARY' &&
         st.inspectedCardId !== null
@@ -95,6 +114,9 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
         e.preventDefault();
         e.stopPropagation();
         navigateInspected(e.key === 'ArrowRight' ? 1 : -1);
+      } else if (e.key === 'b' || e.key === 'B' || e.code === 'KeyB') {
+        e.preventDefault();
+        onOpenCollection();
       } else if (e.key === 't' || e.key === 'T' || e.code === 'KeyT') {
         e.preventDefault();
         onToggleTuning();
@@ -108,12 +130,13 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
         void toggleFullscreen();
       }
     };
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => document.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [
     fullscreenSupported,
     isStandalone,
     navigateInspected,
+    onOpenCollection,
     onToggleTuning,
     placeShowcasedCard,
     setInspectedCard,
@@ -308,6 +331,23 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
 
           <div className="hud-controls">
             <button
+              id="btn-open-collection"
+              type="button"
+              className="hud-icon-btn hud-binder-btn"
+              onClick={onOpenCollection}
+              aria-label={`Open collector's binder (${collectionStats.uniqueCardsOwned} of ${collectionStats.totalSetCards} unique)`}
+              title={`Collection: ${collectionStats.uniqueCardsOwned}/${collectionStats.totalSetCards} unique cards`}
+            >
+              <span>Binder</span>
+              {unseenCount > 0 && (
+                <span className="hud-unseen-pill" aria-label={`${unseenCount} new cards`}>
+                  {unseenCount}
+                </span>
+              )}
+              <span className="hud-keycap">B</span>
+            </button>
+
+            <button
               id="btn-return-tavern"
               type="button"
               className="hud-icon-btn"
@@ -453,18 +493,31 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
         <div className="hud-empty-cta">
           <h2 className="hud-empty-heading">Collector&rsquo;s Box Unsealed</h2>
           <p className="hud-empty-sub">Eight folios poured from the Hearth-Keep table.</p>
-          <button
-            id="btn-new-box"
-            type="button"
-            className="hud-wax-btn"
-            onClick={() => {
-              soundEngine.unlock();
-              soundEngine.playBoxOpen();
-              resetBox();
-            }}
-          >
-            New Collector&rsquo;s Box
-          </button>
+          <div className="hud-empty-actions">
+            <button
+              id="btn-new-box"
+              type="button"
+              className="hud-wax-btn"
+              onClick={() => {
+                soundEngine.unlock();
+                soundEngine.playBoxOpen();
+                resetBox();
+              }}
+            >
+              New Collector&rsquo;s Box
+            </button>
+            <button
+              id="btn-empty-open-collection"
+              type="button"
+              className="entry-binder-btn"
+              onClick={onOpenCollection}
+            >
+              <span>View Collection Binder</span>
+              <span className="entry-binder-count">
+                {collectionStats.uniqueCardsOwned}/{collectionStats.totalSetCards}
+              </span>
+            </button>
+          </div>
         </div>
       )}
     </>

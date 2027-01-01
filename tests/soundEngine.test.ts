@@ -345,6 +345,11 @@ describe('soundEngine stereo physical audio & anti-synthetic invariants', () => 
     soundEngine.playCardSnapBack();
     soundEngine.playSweepOff();
     soundEngine.playTavernWelcome();
+    soundEngine.playBinderOpen();
+    soundEngine.playPageTurn(1);
+    soundEngine.playPageTurn(-1);
+    soundEngine.playSleevePull();
+    soundEngine.playBinderClose();
 
     expect(stats.oscTypes.includes('sawtooth')).toBe(false);
 

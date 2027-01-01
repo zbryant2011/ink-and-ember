@@ -65,6 +65,11 @@ export const ASSET_MANIFEST = {
     vfx_ember_spark: { path: '/assets/vfx/ember_spark.webp', enabled: true },
     vfx_sun_ray: { path: '/assets/vfx/sun_ray.webp', enabled: true },
 
+    // Collector's Folio Binder — 3 assets
+    binder_leather: { path: '/assets/binder/binder_leather.webp', enabled: true },
+    binder_page: { path: '/assets/binder/binder_page.webp', enabled: true },
+    binder_crest: { path: '/assets/binder/binder_crest.webp', enabled: true },
+
     // Set 01: First Pour — Standard Card Art (001–030) — 30 assets
     card_art_001: { path: '/assets/cards/art/card_001_pip.webp', enabled: true },
     card_art_002: { path: '/assets/cards/art/card_002_maren.webp', enabled: true },
@@ -97,7 +102,11 @@ export const ASSET_MANIFEST = {
     card_art_029: { path: '/assets/cards/art/card_029_calder.webp', enabled: true },
     card_art_030: { path: '/assets/cards/art/card_030_solenne_and_kestrel.webp', enabled: true },
 
-    // Set 01: First Pour — Rare & Mythic Alt-Art Plates (022–030) — 9 assets
+    // Set 01: First Pour — Alt-Art Plates (002, 004, 013, 017, 022–030) — 13 assets
+    card_alt_002: { path: '/assets/cards/alt_art/card_002_maren_alt.webp', enabled: true },
+    card_alt_004: { path: '/assets/cards/alt_art/card_004_bramble_alt.webp', enabled: true },
+    card_alt_013: { path: '/assets/cards/alt_art/card_013_halima_alt.webp', enabled: true },
+    card_alt_017: { path: '/assets/cards/alt_art/card_017_barnaby_alt.webp', enabled: true },
     card_alt_022: { path: '/assets/cards/alt_art/card_022_tomas_alt.webp', enabled: true },
     card_alt_023: { path: '/assets/cards/alt_art/card_023_sora_alt.webp', enabled: true },
     card_alt_024: { path: '/assets/cards/alt_art/card_024_gideon_alt.webp', enabled: true },

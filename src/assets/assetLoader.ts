@@ -9,7 +9,9 @@ import {
 
 const loadedImages = new Map<TextureAssetKey, HTMLImageElement>();
 const pendingCallbacks = new Map<TextureAssetKey, Set<() => void>>();
-const failedKeys = new Set<TextureAssetKey>();
+const failedAttempts = new Map<TextureAssetKey, { count: number; lastMs: number }>();
+const MAX_LOAD_ATTEMPTS = 3;
+const RETRY_COOLDOWN_MS = 1800;
 
 /**
  * Returns the cached HTMLImageElement for a manifest texture if loaded AND
@@ -35,7 +37,11 @@ export function requestManifestImage(
   const cached = loadedImages.get(key);
   if (cached) return cached;
 
-  if (failedKeys.has(key)) return null;
+  const failInfo = failedAttempts.get(key);
+  if (failInfo) {
+    if (failInfo.count >= MAX_LOAD_ATTEMPTS) return null;
+    if (Date.now() - failInfo.lastMs < RETRY_COOLDOWN_MS) return null;
+  }
 
   let listeners = pendingCallbacks.get(key);
   if (listeners) {
@@ -51,13 +57,15 @@ export function requestManifestImage(
     img.crossOrigin = 'anonymous';
   }
   img.onload = () => {
+    failedAttempts.delete(key);
     loadedImages.set(key, img);
     const cbs = pendingCallbacks.get(key);
     pendingCallbacks.delete(key);
     cbs?.forEach((cb) => cb());
   };
   img.onerror = () => {
-    failedKeys.add(key);
+    const prev = failedAttempts.get(key);
+    failedAttempts.set(key, { count: (prev?.count ?? 0) + 1, lastMs: Date.now() });
     pendingCallbacks.delete(key);
   };
   img.src = path;
