@@ -41,11 +41,240 @@ interface EscalationLoopNodes {
   tier: EscalationTier;
 }
 
+export interface SwellVoice {
+  freq: number;
+  type: OscillatorType;
+  gain: number;
+  detune?: number;
+}
+
+export interface LaunchSwellProfile {
+  duration: number;
+  gainPeak: number;
+  cutoffStart: number;
+  cutoffEnd: number;
+  q: number;
+  pitchStartRatio: number;
+  pitchEndRatio: number;
+  reverbSend: number;
+  voices: SwellVoice[];
+}
+
+export interface WompProfile {
+  duration: number;
+  swellTime: number;
+  holdTime: number;
+  gainPeak: number;
+  cutoffStart: number;
+  cutoffPeak: number;
+  cutoffEnd: number;
+  q: number;
+  pitchStartRatio: number;
+  reverbSend: number;
+  voices: SwellVoice[];
+  breathNoise?: {
+    duration: number;
+    freqStart: number;
+    freqEnd: number;
+    q: number;
+    gainPeak: number;
+  };
+  subBoom?: {
+    freqStart: number;
+    freqEnd: number;
+    duration: number;
+    gainPeak: number;
+  };
+}
+
+export const LAUNCH_SWELL_PROFILES: Record<EscalationTier, LaunchSwellProfile> = {
+  common: {
+    duration: 0.24,
+    gainPeak: 0.11,
+    cutoffStart: 140,
+    cutoffEnd: 520,
+    q: 1.5,
+    pitchStartRatio: 0.96,
+    pitchEndRatio: 1.0,
+    reverbSend: 0.18,
+    voices: [
+      { freq: 73.42, type: 'sine', gain: 0.55 },
+      { freq: 146.83, type: 'triangle', gain: 0.45 },
+    ],
+  },
+  uncommon: {
+    duration: 0.34,
+    gainPeak: 0.15,
+    cutoffStart: 145,
+    cutoffEnd: 920,
+    q: 1.9,
+    pitchStartRatio: 0.95,
+    pitchEndRatio: 1.01,
+    reverbSend: 0.38,
+    voices: [
+      { freq: 73.42, type: 'sine', gain: 0.48 },
+      { freq: 146.83, type: 'triangle', detune: -5, gain: 0.32 },
+      { freq: 220.0, type: 'sawtooth', detune: 5, gain: 0.2 },
+    ],
+  },
+  rare: {
+    duration: 0.52,
+    gainPeak: 0.21,
+    cutoffStart: 135,
+    cutoffEnd: 1600,
+    q: 2.3,
+    pitchStartRatio: 0.94,
+    pitchEndRatio: 1.02,
+    reverbSend: 0.65,
+    voices: [
+      { freq: 73.42, type: 'sine', gain: 0.44 },
+      { freq: 110.0, type: 'triangle', gain: 0.28 },
+      { freq: 146.83, type: 'sawtooth', detune: -7, gain: 0.24 },
+      { freq: 146.83, type: 'triangle', detune: 7, gain: 0.22 },
+      { freq: 220.0, type: 'sawtooth', gain: 0.18 },
+    ],
+  },
+  mythic_bonus: {
+    duration: 0.74,
+    gainPeak: 0.28,
+    cutoffStart: 120,
+    cutoffEnd: 2300,
+    q: 2.7,
+    pitchStartRatio: 0.92,
+    pitchEndRatio: 1.035,
+    reverbSend: 0.95,
+    voices: [
+      { freq: 55.0, type: 'sine', gain: 0.36 },
+      { freq: 73.42, type: 'sine', gain: 0.42 },
+      { freq: 110.0, type: 'sawtooth', detune: -6, gain: 0.22 },
+      { freq: 146.83, type: 'sawtooth', detune: -9, gain: 0.26 },
+      { freq: 146.83, type: 'sawtooth', detune: 9, gain: 0.22 },
+      { freq: 185.0, type: 'triangle', gain: 0.2 },
+      { freq: 220.0, type: 'sawtooth', gain: 0.18 },
+    ],
+  },
+};
+
+export const WOMP_PROFILES: Record<EscalationTier, WompProfile> = {
+  common: {
+    duration: 0.36,
+    swellTime: 0.055,
+    holdTime: 0.075,
+    gainPeak: 0.24,
+    cutoffStart: 165,
+    cutoffPeak: 660,
+    cutoffEnd: 185,
+    q: 2.2,
+    pitchStartRatio: 0.97,
+    reverbSend: 0.28,
+    voices: [
+      { freq: 73.42, type: 'sine', gain: 0.5 },
+      { freq: 146.83, type: 'triangle', detune: -5, gain: 0.32 },
+      { freq: 146.83, type: 'sawtooth', detune: 5, gain: 0.26 },
+      { freq: 220.0, type: 'triangle', gain: 0.24 },
+    ],
+  },
+  uncommon: {
+    duration: 0.58,
+    swellTime: 0.075,
+    holdTime: 0.12,
+    gainPeak: 0.32,
+    cutoffStart: 155,
+    cutoffPeak: 1300,
+    cutoffEnd: 230,
+    q: 2.6,
+    pitchStartRatio: 0.965,
+    reverbSend: 0.55,
+    voices: [
+      { freq: 73.42, type: 'sine', gain: 0.48 },
+      { freq: 146.83, type: 'sawtooth', detune: -7, gain: 0.28 },
+      { freq: 146.83, type: 'triangle', detune: 7, gain: 0.26 },
+      { freq: 220.0, type: 'sawtooth', detune: -4, gain: 0.24 },
+      { freq: 220.0, type: 'triangle', detune: 4, gain: 0.2 },
+      { freq: 293.66, type: 'triangle', gain: 0.18 },
+    ],
+  },
+  rare: {
+    duration: 0.98,
+    swellTime: 0.1,
+    holdTime: 0.24,
+    gainPeak: 0.4,
+    cutoffStart: 145,
+    cutoffPeak: 2350,
+    cutoffEnd: 270,
+    q: 3.0,
+    pitchStartRatio: 0.96,
+    reverbSend: 0.85,
+    voices: [
+      { freq: 73.42, type: 'sine', gain: 0.46 },
+      { freq: 110.0, type: 'triangle', gain: 0.26 },
+      { freq: 146.83, type: 'sawtooth', detune: -9, gain: 0.28 },
+      { freq: 146.83, type: 'sawtooth', detune: 9, gain: 0.25 },
+      { freq: 185.0, type: 'triangle', gain: 0.22 },
+      { freq: 220.0, type: 'sawtooth', detune: -5, gain: 0.22 },
+      { freq: 220.0, type: 'triangle', detune: 5, gain: 0.18 },
+      { freq: 293.66, type: 'sawtooth', gain: 0.17 },
+    ],
+    breathNoise: {
+      duration: 0.38,
+      freqStart: 260,
+      freqEnd: 980,
+      q: 1.5,
+      gainPeak: 0.12,
+    },
+  },
+  mythic_bonus: {
+    duration: 1.58,
+    swellTime: 0.13,
+    holdTime: 0.38,
+    gainPeak: 0.48,
+    cutoffStart: 125,
+    cutoffPeak: 3500,
+    cutoffEnd: 310,
+    q: 3.3,
+    pitchStartRatio: 0.95,
+    reverbSend: 1.0,
+    voices: [
+      { freq: 55.0, type: 'sine', gain: 0.36 },
+      { freq: 73.42, type: 'sine', gain: 0.44 },
+      { freq: 110.0, type: 'sawtooth', detune: -6, gain: 0.24 },
+      { freq: 110.0, type: 'triangle', detune: 6, gain: 0.2 },
+      { freq: 146.83, type: 'sawtooth', detune: -11, gain: 0.28 },
+      { freq: 146.83, type: 'sawtooth', detune: 11, gain: 0.25 },
+      { freq: 185.0, type: 'sawtooth', detune: -6, gain: 0.2 },
+      { freq: 185.0, type: 'triangle', detune: 6, gain: 0.18 },
+      { freq: 220.0, type: 'sawtooth', detune: -8, gain: 0.22 },
+      { freq: 220.0, type: 'sawtooth', detune: 8, gain: 0.2 },
+      { freq: 293.66, type: 'sawtooth', detune: -5, gain: 0.17 },
+      { freq: 369.99, type: 'triangle', gain: 0.16 },
+    ],
+    breathNoise: {
+      duration: 0.55,
+      freqStart: 220,
+      freqEnd: 1450,
+      q: 1.3,
+      gainPeak: 0.16,
+    },
+    subBoom: {
+      freqStart: 73.42,
+      freqEnd: 36.71,
+      duration: 0.62,
+      gainPeak: 0.32,
+    },
+  },
+};
+
+const SKIP_PRELOAD_AUDIO_KEYS = new Set<AudioAssetKey>([
+  'sting_uncommon',
+  'sting_rare',
+  'sting_mythic',
+]);
+
 const TIER_CHORD_HZ: Record<EscalationTier, number[]> = {
   common: [],
-  uncommon: [293.66, 440.0], // D4, A4 (gentle silver fifth)
-  rare: [293.66, 369.99, 440.0], // D4, F#4, A4 (warm gold triad)
-  mythic_bonus: [146.83, 220.0, 293.66, 369.99], // D3, A3, D4, F#4 (deep ember resonance)
+  uncommon: [146.83, 220.0], // D3, A3 (warm silver horn fifth)
+  rare: [146.83, 185.0, 220.0, 293.66], // D3, F#3, A3, D4 (bold gold horn chord)
+  mythic_bonus: [73.42, 146.83, 185.0, 220.0, 293.66], // D2..D4 (deep mythic brass resonance)
 };
 
 class ProceduralSoundEngine implements ISoundEngine {
@@ -53,6 +282,7 @@ class ProceduralSoundEngine implements ISoundEngine {
   private masterGain: GainNode | null = null;
   private reverbSend: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
+  private satCurve: Float32Array<ArrayBuffer> | null = null;
   private sampleCache = new Map<AudioAssetKey, AudioBuffer>();
   private loadingSamples = new Set<AudioAssetKey>();
 
@@ -254,6 +484,106 @@ class ProceduralSoundEngine implements ISoundEngine {
     osc.stop(now + opts.duration + 0.04);
   }
 
+  private getSaturationCurve(): Float32Array<ArrayBuffer> {
+    if (!this.satCurve) {
+      const samples = 256;
+      const curve = new Float32Array(new ArrayBuffer(samples * Float32Array.BYTES_PER_ELEMENT));
+      const norm = Math.tanh(1.65);
+      for (let i = 0; i < samples; i++) {
+        const x = (i * 2) / (samples - 1) - 1;
+        curve[i] = Math.tanh(x * 1.65) / norm;
+      }
+      this.satCurve = curve;
+    }
+    return this.satCurve;
+  }
+
+  private playFilteredSwell(opts: {
+    voices: SwellVoice[];
+    duration: number;
+    swellTime: number;
+    holdTime?: number;
+    gainPeak: number;
+    cutoffStart: number;
+    cutoffPeak: number;
+    cutoffEnd: number;
+    q: number;
+    pitchStartRatio?: number;
+    pitchEndRatio?: number;
+    reverbSend: number;
+    delay?: number;
+  }): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || opts.voices.length === 0) return;
+
+    const now = ctx.currentTime + (opts.delay ?? 0);
+    const tPeak = now + Math.max(0.015, opts.swellTime);
+    const holdTime = Math.max(0, opts.holdTime ?? 0);
+    const tEnd = now + Math.max(0.08, opts.duration);
+    const tHold = Math.min(tEnd - 0.03, tPeak + holdTime);
+
+    const mixGain = ctx.createGain();
+    mixGain.gain.value = 1 / Math.sqrt(opts.voices.length);
+
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = this.getSaturationCurve();
+    shaper.oversample = '2x';
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.value = opts.q;
+    filter.frequency.setValueAtTime(Math.max(40, opts.cutoffStart), now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(40, opts.cutoffPeak), tPeak);
+    if (opts.cutoffEnd !== opts.cutoffPeak) {
+      if (tHold > tPeak) {
+        filter.frequency.setValueAtTime(Math.max(40, opts.cutoffPeak), tHold);
+      }
+      filter.frequency.exponentialRampToValueAtTime(Math.max(40, opts.cutoffEnd), tEnd);
+    }
+
+    const envGain = ctx.createGain();
+    envGain.gain.setValueAtTime(0.0001, now);
+    envGain.gain.linearRampToValueAtTime(Math.max(0.0002, opts.gainPeak), tPeak);
+    if (tHold > tPeak) {
+      envGain.gain.setValueAtTime(Math.max(0.0002, opts.gainPeak * 0.9), tHold);
+    }
+    envGain.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+
+    mixGain.connect(shaper);
+    shaper.connect(filter);
+    filter.connect(envGain);
+    envGain.connect(this.masterGain);
+
+    if (this.reverbSend && opts.reverbSend > 0) {
+      const wetGain = ctx.createGain();
+      wetGain.gain.value = opts.reverbSend;
+      envGain.connect(wetGain);
+      wetGain.connect(this.reverbSend);
+    }
+
+    const pitchStartRatio = opts.pitchStartRatio ?? 1.0;
+    const pitchEndRatio = opts.pitchEndRatio ?? 1.0;
+    opts.voices.forEach((voice) => {
+      const osc = ctx.createOscillator();
+      osc.type = voice.type;
+      const startFreq = Math.max(20, voice.freq * pitchStartRatio);
+      const targetFreq = Math.max(20, voice.freq * pitchEndRatio);
+      osc.frequency.setValueAtTime(startFreq, now);
+      if (Math.abs(targetFreq - startFreq) > 0.05) {
+        osc.frequency.exponentialRampToValueAtTime(targetFreq, tPeak);
+      }
+      if (voice.detune) {
+        osc.detune.setValueAtTime(voice.detune, now);
+      }
+      const oscGain = ctx.createGain();
+      oscGain.gain.value = voice.gain;
+      osc.connect(oscGain);
+      oscGain.connect(mixGain);
+      osc.start(now);
+      osc.stop(tEnd + 0.05);
+    });
+  }
+
   private fetchAndCacheSample(key: AudioAssetKey): void {
     const path = getOptionalAudioPath(key);
     if (!path || this.sampleCache.has(key) || this.loadingSamples.has(key)) return;
@@ -273,7 +603,7 @@ class ProceduralSoundEngine implements ISoundEngine {
     if (!this.canUseAudio()) return;
     const keys = Object.keys(ASSET_MANIFEST.audioOverrides) as AudioAssetKey[];
     keys.forEach((key) => {
-      if (getOptionalAudioPath(key)) {
+      if (!SKIP_PRELOAD_AUDIO_KEYS.has(key) && getOptionalAudioPath(key)) {
         this.fetchAndCacheSample(key);
       }
     });
@@ -477,7 +807,7 @@ class ProceduralSoundEngine implements ISoundEngine {
 
   playTearPop(): void {
     this.tryPlayOverride('pack_tear_pop', 1.0, 1.3, true);
-    // Punchy bass pressure-pop + crisp foil release + warm anticipation shimmer
+    // Punchy bass pressure-pop + crisp foil release + warm pack-burst mini-womp
     this.playTone({
       type: 'sine',
       freqStart: 220,
@@ -505,16 +835,24 @@ class ProceduralSoundEngine implements ISoundEngine {
       gainPeak: 0.11,
       delay: 0.05,
     });
-    [440.0, 587.33].forEach((freq, i) => {
-      this.playTone({
-        type: 'triangle',
-        freqStart: freq,
-        duration: 0.42,
-        attack: 0.012,
-        gainPeak: 0.065,
-        delay: 0.04 + i * 0.065,
-        reverb: true,
-      });
+    this.playFilteredSwell({
+      voices: [
+        { freq: 73.42, type: 'sine', gain: 0.5 },
+        { freq: 146.83, type: 'sawtooth', detune: -5, gain: 0.28 },
+        { freq: 220.0, type: 'triangle', detune: 5, gain: 0.24 },
+      ],
+      duration: 0.38,
+      swellTime: 0.06,
+      holdTime: 0.06,
+      gainPeak: 0.2,
+      cutoffStart: 180,
+      cutoffPeak: 950,
+      cutoffEnd: 240,
+      q: 2.2,
+      pitchStartRatio: 0.96,
+      pitchEndRatio: 1.0,
+      reverbSend: 0.4,
+      delay: 0.02,
     });
   }
 
@@ -543,89 +881,34 @@ class ProceduralSoundEngine implements ISoundEngine {
       reverb: tier !== 'common',
     });
 
-    if (tier === 'uncommon') {
-      this.playTone({
-        type: 'sine',
-        freqStart: 587.33,
-        freqEnd: 880.0,
-        duration: 0.24,
-        attack: 0.015,
-        gainPeak: 0.075,
+    if (tier === 'rare' || tier === 'mythic_bonus') {
+      this.playNoiseBurst({
+        duration: tier === 'mythic_bonus' ? 0.36 : 0.26,
+        filterType: 'bandpass',
+        freqStart: 220,
+        freqEnd: tier === 'mythic_bonus' ? 1150 : 880,
+        q: 1.2,
+        gainPeak: tier === 'mythic_bonus' ? 0.14 : 0.1,
         reverb: true,
       });
-      return;
     }
 
-    const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return;
-    const now = ctx.currentTime;
-
-    if (tier === 'rare') {
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(380, now);
-      filter.frequency.exponentialRampToValueAtTime(2200, now + 0.36);
-      filter.Q.value = 1.6;
-
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.11, now + 0.09);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
-
-      filter.connect(gain);
-      gain.connect(this.masterGain);
-      if (this.reverbSend) gain.connect(this.reverbSend);
-
-      [293.66, 440.0].forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        osc.type = idx === 0 ? 'triangle' : 'sine';
-        osc.frequency.setValueAtTime(freq, now);
-        osc.frequency.exponentialRampToValueAtTime(freq * 1.03, now + 0.38);
-        osc.connect(filter);
-        osc.start(now);
-        osc.stop(now + 0.44);
-      });
-    } else if (tier === 'mythic_bonus') {
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(300, now);
-      filter.frequency.exponentialRampToValueAtTime(2800, now + 0.48);
-      filter.Q.value = 2.0;
-
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.14, now + 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.56);
-
-      filter.connect(gain);
-      gain.connect(this.masterGain);
-      if (this.reverbSend) gain.connect(this.reverbSend);
-
-      [146.83, 220.0, 293.66].forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        osc.type = idx === 0 ? 'sawtooth' : 'triangle';
-        osc.frequency.setValueAtTime(freq, now);
-        osc.frequency.exponentialRampToValueAtTime(freq * 1.04, now + 0.5);
-        const og = ctx.createGain();
-        og.gain.value = idx === 0 ? 0.38 : 0.32;
-        osc.connect(og);
-        og.connect(filter);
-        osc.start(now);
-        osc.stop(now + 0.58);
-      });
-
-      [880.0, 1174.66].forEach((freq, i) => {
-        this.playTone({
-          type: 'sine',
-          freqStart: freq,
-          duration: 0.44,
-          attack: 0.014,
-          gainPeak: 0.065,
-          delay: 0.06 + i * 0.08,
-          reverb: true,
-        });
-      });
-    }
+    // Rising inhale-swell for ALL tiers scaling in warmth, width, and brightness with rarity
+    const profile = LAUNCH_SWELL_PROFILES[tier];
+    this.playFilteredSwell({
+      voices: profile.voices,
+      duration: profile.duration,
+      swellTime: Math.max(0.05, profile.duration * 0.78),
+      holdTime: 0,
+      gainPeak: profile.gainPeak,
+      cutoffStart: profile.cutoffStart,
+      cutoffPeak: profile.cutoffEnd,
+      cutoffEnd: profile.cutoffEnd,
+      q: profile.q,
+      pitchStartRatio: profile.pitchStartRatio,
+      pitchEndRatio: profile.pitchEndRatio,
+      reverbSend: profile.reverbSend,
+    });
   }
 
   playCardSnapBack(): void {
@@ -754,7 +1037,7 @@ class ProceduralSoundEngine implements ISoundEngine {
 
     // Weighted tabletop thump layered underneath Foley for phone-speaker punch
     const startHz =
-      tier === 'common' ? 155 : tier === 'uncommon' ? 136 : tier === 'rare' ? 118 : 108;
+      tier === 'common' ? 148 : tier === 'uncommon' ? 134 : tier === 'rare' ? 118 : 106;
     const endHz =
       tier === 'common' ? 48 : tier === 'uncommon' ? 42 : tier === 'rare' ? 34 : 26;
     const thudGain =
@@ -787,103 +1070,50 @@ class ProceduralSoundEngine implements ISoundEngine {
       reverb: true,
     });
 
-    // Tier-scaled alchemy fanfares layered WITH Foley stings for fuller excitement
-    if (tier === 'uncommon') {
-      this.tryPlayOverride('sting_uncommon', 1.0, 1.15, true);
-      [587.33, 880.0, 1174.66].forEach((freq, i) => {
-        this.playTone({
-          type: i === 0 ? 'triangle' : 'sine',
-          freqStart: freq,
-          duration: 0.56,
-          attack: 0.01,
-          gainPeak: i === 2 ? 0.08 : 0.105,
-          delay: 0.02 + i * 0.045,
-          reverb: true,
-        });
+    // Hearthstone-style bold filter-swept horn/sub "WOMP" applied to ALL 4 rarity tiers
+    const womp = WOMP_PROFILES[tier];
+    this.playFilteredSwell({
+      voices: womp.voices,
+      duration: womp.duration,
+      swellTime: womp.swellTime,
+      holdTime: womp.holdTime,
+      gainPeak: womp.gainPeak,
+      cutoffStart: womp.cutoffStart,
+      cutoffPeak: womp.cutoffPeak,
+      cutoffEnd: womp.cutoffEnd,
+      q: womp.q,
+      pitchStartRatio: womp.pitchStartRatio,
+      pitchEndRatio: 1.0,
+      reverbSend: womp.reverbSend,
+    });
+
+    if (womp.breathNoise) {
+      this.playNoiseBurst({
+        duration: womp.breathNoise.duration,
+        filterType: 'bandpass',
+        freqStart: womp.breathNoise.freqStart,
+        freqEnd: womp.breathNoise.freqEnd,
+        q: womp.breathNoise.q,
+        gainPeak: womp.breathNoise.gainPeak,
+        reverb: true,
       });
-    } else if (tier === 'rare') {
-      this.tryPlayOverride('sting_rare', 1.0, 1.25, true);
-      // Warm low-mid brass fifth foundation
-      [146.83, 220.0].forEach((freq, i) => {
-        this.playTone({
-          type: 'triangle',
-          freqStart: freq,
-          duration: 0.85,
-          attack: 0.022,
-          gainPeak: i === 0 ? 0.16 : 0.12,
-          reverb: true,
-        });
-      });
-      // Radiant golden harp arpeggio
-      [293.66, 369.99, 440.0, 587.33, 739.99, 880.0].forEach((freq, i) => {
-        this.playTone({
-          type: i < 2 ? 'triangle' : 'sine',
-          freqStart: freq,
-          duration: 0.92 - i * 0.05,
-          attack: 0.01,
-          gainPeak: i === 5 ? 0.09 : 0.11,
-          delay: 0.015 + i * 0.048,
-          reverb: true,
-        });
-      });
-    } else if (tier === 'mythic_bonus') {
-      this.tryPlayOverride('sting_mythic', 1.0, 1.35, true);
+    }
 
-      // Majestic tavern-brass chorus swell (detuned sawtooth + triangle pairs)
-      const ctx = this.ensureContext();
-      if (ctx && this.masterGain) {
-        const now = ctx.currentTime;
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(420, now);
-        filter.frequency.exponentialRampToValueAtTime(2600, now + 0.55);
-        filter.frequency.setTargetAtTime(1600, now + 0.65, 0.28);
-        filter.Q.value = 1.5;
-
-        const brassGain = ctx.createGain();
-        brassGain.gain.setValueAtTime(0.0001, now);
-        brassGain.gain.linearRampToValueAtTime(0.18, now + 0.09);
-        brassGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
-
-        filter.connect(brassGain);
-        brassGain.connect(this.masterGain);
-        if (this.reverbSend) {
-          brassGain.connect(this.reverbSend);
-        }
-
-        [146.83, 220.0, 293.66, 369.99].forEach((freq, idx) => {
-          ([-4.5, 4.5] as const).forEach((detuneCents, pairIdx) => {
-            const osc = ctx.createOscillator();
-            osc.type = pairIdx === 0 ? 'sawtooth' : 'triangle';
-            osc.frequency.setValueAtTime(freq, now);
-            osc.detune.setValueAtTime(detuneCents, now);
-            const oscGain = ctx.createGain();
-            oscGain.gain.value = (idx === 0 ? 0.22 : 0.16) * (pairIdx === 0 ? 0.65 : 1.0);
-            osc.connect(oscGain);
-            oscGain.connect(filter);
-            osc.start(now);
-            osc.stop(now + 1.4);
-          });
-        });
-      }
-
-      // Cascading gilded shimmer bells
-      [587.33, 739.99, 880.0, 1174.66, 1479.98].forEach((freq, i) => {
-        this.playTone({
-          type: i < 2 ? 'triangle' : 'sine',
-          freqStart: freq,
-          duration: 1.25 - i * 0.06,
-          attack: 0.01,
-          gainPeak: i === 4 ? 0.09 : 0.115,
-          delay: 0.02 + i * 0.045,
-          reverb: true,
-        });
+    if (womp.subBoom) {
+      this.playTone({
+        type: 'sine',
+        freqStart: womp.subBoom.freqStart,
+        freqEnd: womp.subBoom.freqEnd,
+        duration: womp.subBoom.duration,
+        attack: 0.012,
+        gainPeak: womp.subBoom.gainPeak,
+        reverb: true,
       });
     }
   }
 
   playTavernWelcome(): void {
-    // Cozy warm harp/chime chord + soft wooden threshold settle when entering the tavern
+    // Cozy warm unified hearth chord swell + soft wooden threshold settle when entering the tavern
     this.playNoiseBurst({
       duration: 0.14,
       filterType: 'bandpass',
@@ -893,17 +1123,25 @@ class ProceduralSoundEngine implements ISoundEngine {
       gainPeak: 0.08,
       reverb: true,
     });
-    const chord = [293.66, 369.99, 440.0, 587.33]; // Warm D major open tavern chord
-    chord.forEach((freq, idx) => {
-      this.playTone({
-        type: idx === 0 ? 'triangle' : 'sine',
-        freqStart: freq,
-        duration: 1.15 - idx * 0.08,
-        attack: 0.018,
-        gainPeak: idx === 0 ? 0.095 : 0.07,
-        delay: 0.04 + idx * 0.065,
-        reverb: true,
-      });
+    this.playFilteredSwell({
+      voices: [
+        { freq: 146.83, type: 'triangle', gain: 0.44 },
+        { freq: 185.0, type: 'sine', gain: 0.34 },
+        { freq: 220.0, type: 'triangle', detune: -3, gain: 0.32 },
+        { freq: 293.66, type: 'sine', detune: 3, gain: 0.28 },
+      ],
+      duration: 0.95,
+      swellTime: 0.16,
+      holdTime: 0.18,
+      gainPeak: 0.15,
+      cutoffStart: 220,
+      cutoffPeak: 880,
+      cutoffEnd: 280,
+      q: 1.6,
+      pitchStartRatio: 0.985,
+      pitchEndRatio: 1.0,
+      reverbSend: 0.55,
+      delay: 0.02,
     });
   }
 

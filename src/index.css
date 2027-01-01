@@ -150,11 +150,11 @@ body,
 }
 
 .entry-innkeeper-img {
-  height: clamp(260px, 90dvh, 760px);
+  height: clamp(290px, 90dvh, 960px);
   width: auto;
   max-width: 56vw;
   object-fit: contain;
-  margin-right: max(clamp(1%, 5vw, 9%), env(safe-area-inset-right));
+  margin-right: max(clamp(10vw, calc(30vw - 28.4dvh), 20vw), calc(env(safe-area-inset-right) + 8vw));
   margin-bottom: -1.5dvh;
   filter: drop-shadow(0 18px 28px rgba(14, 8, 4, 0.55));
   transform-origin: 55% 100%;
@@ -616,12 +616,12 @@ body,
 @media (max-height: 500px) and (orientation: landscape) {
   .entry-innkeeper-img {
     height: 94dvh;
-    margin-right: max(1.5vw, env(safe-area-inset-right));
+    margin-right: max(clamp(11vw, calc(30vw - 29.6dvh), 20vw), calc(env(safe-area-inset-right) + 8vw));
   }
 
   .entry-hero-content {
-    left: max(6vw, env(safe-area-inset-left) + 28px);
-    width: min(44vw, 390px);
+    left: max(8vw, env(safe-area-inset-left) + 28px);
+    width: min(41vw, 370px);
     gap: 8px;
   }
 
