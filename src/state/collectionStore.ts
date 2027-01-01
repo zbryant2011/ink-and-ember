@@ -72,7 +72,7 @@ export function getCardById(cardId: string): CardDefinition | undefined {
 }
 
 export function getDedicatedAltArtCards(): CardDefinition[] {
-  return MOCK_SET.filter((c) => Boolean(c.altArtId || c.heroArtId));
+  return MOCK_SET.filter((c) => Boolean(c.altArtId || c.borderlessArtId || c.heroArtId));
 }
 
 export function makeVariantKey(
@@ -88,7 +88,8 @@ export function getVariantPrestigeScore(entry: {
   isGildedFoil: boolean;
 }): number {
   let score = 0;
-  if (entry.frameTreatment === 'borderless') score = 40;
+  if (entry.frameTreatment === 'hero') score = 60;
+  else if (entry.frameTreatment === 'borderless') score = 40;
   else if (entry.frameTreatment === 'showcase') score = 30;
   else score = 10;
   if (entry.isGildedFoil) score += 15;
@@ -129,7 +130,10 @@ export function getCollectionStats(
     activeVariants
       .filter((v) => {
         const card = CARD_BY_ID.get(v.cardId);
-        return Boolean(card?.altArtId || card?.heroArtId) && v.frameTreatment !== 'standard';
+        return (
+          Boolean(card?.altArtId || card?.borderlessArtId || card?.heroArtId) &&
+          v.frameTreatment !== 'standard'
+        );
       })
       .map((v) => v.cardId),
   );
@@ -202,7 +206,9 @@ export function buildBinderSlots({
         variant: entry,
         summary: getCardCollectionSummary(variants, card.id),
         isUnseen: unseenSet.has(card.id),
-        isSpecialChase: Boolean(card.altArtId || card.heroArtId) && entry.frameTreatment !== 'standard',
+        isSpecialChase:
+          Boolean(card.altArtId || card.borderlessArtId || card.heroArtId) &&
+          entry.frameTreatment !== 'standard',
       };
     });
   }
@@ -296,7 +302,7 @@ function getSafeStorage(): Storage | null {
 }
 
 function isValidTreatment(value: unknown): value is CardFrameTreatment {
-  return value === 'standard' || value === 'borderless' || value === 'showcase';
+  return value === 'standard' || value === 'borderless' || value === 'showcase' || value === 'hero';
 }
 
 export function loadCollectionFromStorage(
@@ -529,9 +535,12 @@ export const useCollectionStore = create<CollectionStoreState>((set, get) => ({
       ['aurelia-first-scribe', 'borderless', true, 1],
       ['solenne-and-kestrel', 'standard', false, 1],
       ['solenne-and-kestrel', 'showcase', false, 1],
-      ['solenne-and-kestrel', 'borderless', true, 1],
+      ['solenne-and-kestrel', 'borderless', false, 1],
+      ['solenne-and-kestrel', 'hero', true, 1],
       ['solenne-wind-rider', 'borderless', false, 1],
+      ['solenne-wind-rider', 'hero', true, 1],
       ['kestrel-sun-hawk', 'standard', false, 1],
+      ['kestrel-sun-hawk', 'hero', false, 1],
       ['kethra-kilnspire-factor', 'borderless', false, 1],
       ['orrin-ash-boughs', 'showcase', false, 1],
       ['saltflat-tidebeast', 'standard', false, 1],
@@ -565,7 +574,7 @@ export const useCollectionStore = create<CollectionStoreState>((set, get) => ({
       variants[std.variantKey] = std;
       totalCardsPulled += 2;
 
-      if (card.altArtId || card.heroArtId) {
+      if (card.altArtId || card.borderlessArtId || card.heroArtId) {
         const b = makeVariantEntry(card.id, 'borderless', true, 1, now - idx * 15000);
         const s = makeVariantEntry(card.id, 'showcase', false, 1, now - idx * 12000);
         variants[b.variantKey] = b;
@@ -574,6 +583,12 @@ export const useCollectionStore = create<CollectionStoreState>((set, get) => ({
       } else if (card.rarity === 'uncommon') {
         const foil = makeVariantEntry(card.id, 'standard', true, 1, now - idx * 10000);
         variants[foil.variantKey] = foil;
+        totalCardsPulled += 1;
+      }
+
+      if (card.heroArtId) {
+        const h = makeVariantEntry(card.id, 'hero', true, 1, now - idx * 9000);
+        variants[h.variantKey] = h;
         totalCardsPulled += 1;
       }
     });

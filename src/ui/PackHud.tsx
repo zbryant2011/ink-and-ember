@@ -13,14 +13,12 @@ interface PackHudProps {
   onOpenCollection: () => void;
 }
 
-function formatTreatmentLabel(
-  treatment: string,
-  isFoil: boolean,
-  isHeroPortrait = false,
-): string {
+function formatTreatmentLabel(treatment: string, isFoil: boolean): string {
   const parts: string[] = [];
-  if (treatment === 'borderless') {
-    parts.push(isHeroPortrait ? 'Hero Portrait' : 'Full-Bleed Borderless');
+  if (treatment === 'hero') {
+    parts.push('Hero Portrait');
+  } else if (treatment === 'borderless') {
+    parts.push('Full-Bleed Borderless');
   } else if (treatment === 'showcase') {
     parts.push('Grimoire Showcase');
   } else {
@@ -296,7 +294,6 @@ export function PackHud({
       hintSub = `${showcasedInstance.card.rarity.toUpperCase()} · ${formatTreatmentLabel(
         showcasedInstance.frameTreatment,
         showcasedInstance.isGildedFoil,
-        Boolean(showcasedInstance.card.heroArtId),
       )} · Tap anywhere or press Space to place on table`;
     } else if (pendingShowcaseCardId) {
       hintPrimary = 'Revealing pull…';
@@ -316,7 +313,6 @@ export function PackHud({
       hintSub = `Card ${inspectedOrderIndex + 1} of ${orderedInspectCards.length} · ${inspectedInstance.card.rarity.toUpperCase()} · ${formatTreatmentLabel(
         inspectedInstance.frameTreatment,
         inspectedInstance.isGildedFoil,
-        Boolean(inspectedInstance.card.heroArtId),
       )} · Swipe or Arrows · Tap to close`;
     } else if (remainingPacks > 0) {
       hintPrimary = doubleHitRevealed

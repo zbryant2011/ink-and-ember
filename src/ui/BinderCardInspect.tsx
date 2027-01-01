@@ -29,19 +29,15 @@ interface VariantChoice {
   ownedEntry: CollectedVariantEntry | null;
 }
 
-function formatTreatmentBadge(
-  treatment: CardFrameTreatment,
-  isFoil: boolean,
-  isHeroPortrait = false,
-): string {
+function formatTreatmentBadge(treatment: CardFrameTreatment, isFoil: boolean): string {
   const base =
-    treatment === 'borderless'
-      ? isHeroPortrait
-        ? 'Hero Portrait'
-        : 'Full-Bleed Borderless'
-      : treatment === 'showcase'
-        ? 'Grimoire Showcase'
-        : 'Standard Frame';
+    treatment === 'hero'
+      ? 'Hero Portrait'
+      : treatment === 'borderless'
+        ? 'Full-Bleed Borderless'
+        : treatment === 'showcase'
+          ? 'Grimoire Showcase'
+          : 'Standard Frame';
   return isFoil ? `${base} · Gilded Foil` : base;
 }
 
@@ -62,6 +58,9 @@ function buildVariantChoices(
   if (card.supportsShowcase) {
     candidates.push(['showcase', false], ['showcase', true]);
   }
+  if (card.heroArtId) {
+    candidates.push(['hero', false], ['hero', true]);
+  }
 
   return candidates.map(([treatment, isFoil]) => {
     const key = makeVariantKey(card.id, treatment, isFoil);
@@ -69,7 +68,7 @@ function buildVariantChoices(
       key,
       frameTreatment: treatment,
       isGildedFoil: isFoil,
-      label: formatTreatmentBadge(treatment, isFoil, Boolean(card.heroArtId)),
+      label: formatTreatmentBadge(treatment, isFoil),
       ownedEntry: ownedByKey.get(key) ?? null,
     };
   });
@@ -395,15 +394,19 @@ export function BinderCardInspect({
                 );
               })}
             </div>
-            {(card.altArtId || card.heroArtId) && (
+            {(card.altArtId || card.borderlessArtId || card.heroArtId) && (
               <p className="binder-ledger-alt-note">
-                {card.heroArtId && card.altArtId && card.heroArtId !== card.altArtId ? (
+                {card.borderlessArtId && card.heroArtId ? (
                   <>
-                    Features both a <em>Living Ink</em> wide-scene plate (Grimoire Showcase) and a flagship <em>Stylized Hero Portrait</em> chase plate (Full-Bleed Borderless).
+                    Features two <em>Living Ink</em> illustrations (Grimoire Showcase &amp; Full-Bleed Borderless) plus a flagship <em>Stylized Hero Portrait</em> chase plate.
+                  </>
+                ) : card.heroArtId && card.altArtId && card.heroArtId !== card.altArtId ? (
+                  <>
+                    Features both a <em>Living Ink</em> illustration (Grimoire Showcase &amp; Borderless) and a flagship <em>Stylized Hero Portrait</em> chase plate.
                   </>
                 ) : card.heroArtId ? (
                   <>
-                    Flagship <em>Stylized Hero Portrait</em> chase illustration available in Borderless &amp; Grimoire Showcase pulls.
+                    Flagship <em>Stylized Hero Portrait</em> chase illustration available in Hero Portrait, Borderless &amp; Grimoire Showcase pulls.
                   </>
                 ) : card.altArtId === card.artId ? (
                   <>

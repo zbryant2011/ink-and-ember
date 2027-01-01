@@ -376,19 +376,22 @@ function PageSurface({
                     {slot.summary.ownedVariants.some((v) => v.frameTreatment === 'borderless') && (
                       <i className="is-borderless" title="Borderless" />
                     )}
+                    {slot.summary.ownedVariants.some((v) => v.frameTreatment === 'hero') && (
+                      <i className="is-hero" title="Hero Portrait" />
+                    )}
                     {slot.summary.hasFoil && <i className="is-foil" title="Gilded Foil" />}
                   </span>
                 )}
 
                 {viewMode === 'collected' && (treatment !== 'standard' || isFoil) && (
                   <span className="binder-owned-tag">
-                    {treatment === 'borderless'
-                      ? slot.card.heroArtId
-                        ? 'Hero'
-                        : 'Alt'
-                      : treatment === 'showcase'
-                        ? 'Show'
-                        : 'Foil'}
+                    {treatment === 'hero'
+                      ? 'Hero'
+                      : treatment === 'borderless'
+                        ? 'Alt'
+                        : treatment === 'showcase'
+                          ? 'Show'
+                          : 'Foil'}
                   </span>
                 )}
               </div>

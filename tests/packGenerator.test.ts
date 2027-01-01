@@ -60,6 +60,18 @@ describe('MOCK_SET integrity', () => {
     }
     expect(altIds.size).toBe(27);
 
+    const withBorderlessArt = MOCK_SET.filter((c) => Boolean(c.borderlessArtId));
+    expect(withBorderlessArt).toHaveLength(1);
+    expect(withBorderlessArt[0].id).toBe('solenne-and-kestrel');
+    expect(withBorderlessArt[0].borderlessArtId).toBe('card_alt_030_2');
+    for (const card of withBorderlessArt) {
+      expect(
+        card.borderlessArtId! in ASSET_MANIFEST.textures,
+        `Missing manifest key ${card.borderlessArtId}`,
+      ).toBe(true);
+      referencedTextures.add(card.borderlessArtId!);
+    }
+
     const withHeroArt = MOCK_SET.filter((c) => Boolean(c.heroArtId));
     expect(withHeroArt).toHaveLength(3);
     expect(withHeroArt.map((c) => c.id)).toEqual([
@@ -83,22 +95,25 @@ describe('MOCK_SET integrity', () => {
     }
   });
 
-  it('routes getCardArtKey cleanly across standard, showcase, and borderless treatments for the Hero Suite', () => {
+  it('routes getCardArtKey cleanly across standard, showcase, borderless, and hero treatments for the Hero Suite', () => {
     const duo = MOCK_SET.find((c) => c.id === 'solenne-and-kestrel')!;
     const solenne = MOCK_SET.find((c) => c.id === 'solenne-wind-rider')!;
     const kestrel = MOCK_SET.find((c) => c.id === 'kestrel-sun-hawk')!;
 
     expect(getCardArtKey(duo, 'standard')).toBe('card_art_030');
     expect(getCardArtKey(duo, 'showcase')).toBe('card_alt_030');
-    expect(getCardArtKey(duo, 'borderless')).toBe('card_hero_030');
+    expect(getCardArtKey(duo, 'borderless')).toBe('card_alt_030_2');
+    expect(getCardArtKey(duo, 'hero')).toBe('card_hero_030');
 
     expect(getCardArtKey(solenne, 'standard')).toBe('card_art_051');
-    expect(getCardArtKey(solenne, 'showcase')).toBe('card_hero_051');
-    expect(getCardArtKey(solenne, 'borderless')).toBe('card_hero_051');
+    expect(getCardArtKey(solenne, 'showcase')).toBe('card_alt_051');
+    expect(getCardArtKey(solenne, 'borderless')).toBe('card_alt_051');
+    expect(getCardArtKey(solenne, 'hero')).toBe('card_hero_051');
 
     expect(getCardArtKey(kestrel, 'standard')).toBe('card_art_052');
     expect(getCardArtKey(kestrel, 'showcase')).toBe('card_hero_052');
     expect(getCardArtKey(kestrel, 'borderless')).toBe('card_hero_052');
+    expect(getCardArtKey(kestrel, 'hero')).toBe('card_hero_052');
   });
 });
 
@@ -154,7 +169,7 @@ describe('generatePack', () => {
       if (pack.length === 8) {
         expect(doubleHit).toBeDefined();
         expect(['rare', 'mythic']).toContain(doubleHit!.card.rarity);
-        expect(['borderless', 'showcase']).toContain(doubleHit!.frameTreatment);
+        expect(['borderless', 'showcase', 'hero']).toContain(doubleHit!.frameTreatment);
         expect(doubleHit!.isGildedFoil).toBe(true);
         expect(getCardEscalationTier(doubleHit!)).toBe('mythic_bonus');
       } else {
@@ -199,17 +214,21 @@ describe('generatePack', () => {
     let borderlessBonus = 0;
     let showcaseBonus = 0;
     let gildedFoilBonus = 0;
+    let heroDrops = 0;
 
     for (let i = 0; i < total; i++) {
       const pack = generatePack({ packId: `mc-${i}`, rng });
       const hero = pack.find((c) => c.slotRole === 'rare_or_mythic')!;
       const bonus = pack.find((c) => c.slotRole === 'bonus')!;
+      const doubleHit = pack.find((c) => c.slotRole === 'double_hit');
 
       if (hero.card.rarity === 'mythic') mythicSlot++;
       if (pack.length === 8) doubleHits++;
+      if (bonus.frameTreatment === 'hero') heroDrops++;
+      if (doubleHit?.frameTreatment === 'hero') heroDrops++;
       if (bonus.isGildedFoil) {
         gildedFoilBonus++;
-      } else if (bonus.frameTreatment === 'borderless') {
+      } else if (bonus.frameTreatment === 'borderless' || bonus.frameTreatment === 'hero') {
         borderlessBonus++;
       } else if (bonus.frameTreatment === 'showcase') {
         showcaseBonus++;
@@ -230,6 +249,8 @@ describe('generatePack', () => {
 
     expect(gildedFoilBonus / total).toBeGreaterThan(0.2);
     expect(gildedFoilBonus / total).toBeLessThan(0.3);
+
+    expect(heroDrops).toBeGreaterThan(10);
   });
 
   it('honors every debug pack override deterministically', () => {
@@ -244,7 +265,7 @@ describe('generatePack', () => {
     const mythicBonus = mythicClimax.find((c) => c.slotRole === 'bonus')!;
     expect(mythicBonus.card.rarity).toBe('mythic');
     expect(mythicBonus.isGildedFoil).toBe(true);
-    expect(['borderless', 'showcase']).toContain(mythicBonus.frameTreatment);
+    expect(['borderless', 'showcase', 'hero']).toContain(mythicBonus.frameTreatment);
 
     const borderless = generatePack({ override: 'borderless_bonus', rng });
     const borderlessSlot = borderless.find((c) => c.slotRole === 'bonus')!;
@@ -256,6 +277,12 @@ describe('generatePack', () => {
     expect(showcaseSlot.frameTreatment).toBe('showcase');
     expect(['rare', 'mythic']).toContain(showcaseSlot.card.rarity);
 
+    const heroPortrait = generatePack({ override: 'hero_portrait', rng });
+    const heroSlot = heroPortrait.find((c) => c.slotRole === 'bonus')!;
+    expect(heroSlot.frameTreatment).toBe('hero');
+    expect(heroSlot.card.rarity).toBe('mythic');
+    expect(Boolean(heroSlot.card.heroArtId)).toBe(true);
+
     const gilded = generatePack({ override: 'gilded_foil', rng });
     const gildedSlot = gilded.find((c) => c.slotRole === 'bonus')!;
     expect(gildedSlot.isGildedFoil).toBe(true);
@@ -265,7 +292,7 @@ describe('generatePack', () => {
     expect(doubleHit).toHaveLength(8);
     const dhSlot = doubleHit.find((c) => c.slotRole === 'double_hit')!;
     expect(dhSlot.isGildedFoil).toBe(true);
-    expect(['borderless', 'showcase']).toContain(dhSlot.frameTreatment);
+    expect(['borderless', 'showcase', 'hero']).toContain(dhSlot.frameTreatment);
     expect(['rare', 'mythic']).toContain(dhSlot.card.rarity);
   });
 });
@@ -345,6 +372,18 @@ describe('getCardEscalationTier', () => {
         spreadIndex: 5,
         slotRole: 'rare_or_mythic',
         frameTreatment: 'standard',
+        isGildedFoil: false,
+      }),
+    ).toBe('mythic_bonus');
+
+    expect(
+      getCardEscalationTier({
+        instanceId: '7',
+        card: common,
+        slotIndex: 6,
+        spreadIndex: 6,
+        slotRole: 'bonus',
+        frameTreatment: 'hero',
         isGildedFoil: false,
       }),
     ).toBe('mythic_bonus');

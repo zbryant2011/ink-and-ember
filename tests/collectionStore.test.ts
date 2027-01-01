@@ -113,12 +113,16 @@ describe('collectionStore & binder helpers', () => {
     const borderless = getVariantPrestigeScore({ frameTreatment: 'borderless', isGildedFoil: false });
     const showcaseFoil = getVariantPrestigeScore({ frameTreatment: 'showcase', isGildedFoil: true });
     const borderlessFoil = getVariantPrestigeScore({ frameTreatment: 'borderless', isGildedFoil: true });
+    const hero = getVariantPrestigeScore({ frameTreatment: 'hero', isGildedFoil: false });
+    const heroFoil = getVariantPrestigeScore({ frameTreatment: 'hero', isGildedFoil: true });
 
     expect(stdFoil).toBeGreaterThan(std);
     expect(showcase).toBeGreaterThan(stdFoil);
     expect(borderless).toBeGreaterThan(showcase);
     expect(showcaseFoil).toBeGreaterThan(borderless);
     expect(borderlessFoil).toBeGreaterThan(showcaseFoil);
+    expect(hero).toBeGreaterThan(borderlessFoil);
+    expect(heroFoil).toBeGreaterThan(hero);
   });
 
   it('builds Master Folio and Owned Copies binder slots across tabs and Guild Circles', () => {
@@ -229,15 +233,21 @@ describe('collectionStore & binder helpers', () => {
 
   it('persists cleanly to localStorage and handles malformed JSON gracefully', () => {
     const maren = MOCK_SET[1];
+    const duoIdx = MOCK_SET.findIndex((c) => c.id === 'solenne-and-kestrel');
+    const duo = MOCK_SET[duoIdx];
     useCollectionStore.getState().recordPulledCard(makePull(1, 'showcase', true), 123456);
+    useCollectionStore.getState().recordPulledCard(makePull(duoIdx, 'hero', true), 234567);
 
     const raw = window.localStorage.getItem(COLLECTION_STORAGE_KEY);
     expect(raw).toBeTruthy();
 
     const loaded = loadCollectionFromStorage(window.localStorage);
     const key = makeVariantKey(maren.id, 'showcase', true);
+    const heroKey = makeVariantKey(duo.id, 'hero', true);
     expect(loaded.variants[key]?.count).toBe(1);
-    expect(loaded.totalCardsPulled).toBe(1);
+    expect(loaded.variants[heroKey]?.count).toBe(1);
+    expect(loaded.variants[heroKey]?.frameTreatment).toBe('hero');
+    expect(loaded.totalCardsPulled).toBe(2);
 
     // Corrupt localStorage should fall back cleanly to empty collection
     window.localStorage.setItem(COLLECTION_STORAGE_KEY, '{not valid json');
@@ -245,5 +255,19 @@ describe('collectionStore & binder helpers', () => {
     expect(recovered.variants).toEqual({});
     expect(recovered.totalCardsPulled).toBe(0);
     expect(recovered.unseenCardIds).toEqual([]);
+  });
+
+  it('unlocks all 4 treatments for solenne-and-kestrel in unlockFullCollection', () => {
+    useCollectionStore.getState().unlockFullCollection();
+    const summary = getCardCollectionSummary(
+      useCollectionStore.getState().variants,
+      'solenne-and-kestrel',
+    );
+    expect(summary.ownedVariants.map((v) => v.frameTreatment)).toEqual([
+      'hero',
+      'borderless',
+      'showcase',
+      'standard',
+    ]);
   });
 });

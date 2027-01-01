@@ -1,6 +1,6 @@
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'mythic';
 
-export type CardFrameTreatment = 'standard' | 'borderless' | 'showcase';
+export type CardFrameTreatment = 'standard' | 'borderless' | 'showcase' | 'hero';
 
 export type SlotRole =
   | 'common'
@@ -22,7 +22,8 @@ export interface CardDefinition {
   flavorText: string; // Italicized tavern/library lore
   artId: string; // Maps to assetManifest (procedural glyph in Phase 1, PNG/WebP in Phase 2)
   altArtId?: string; // Optional dedicated alt-art painting for Borderless / Showcase pulls
-  heroArtId?: string; // Optional flagship Stylized Hero Portrait plate (3:4) for Borderless chase pulls
+  borderlessArtId?: string; // Optional second Living Ink alt-art painting dedicated to Full-Bleed Borderless pulls
+  heroArtId?: string; // Optional flagship Stylized Hero Portrait plate (3:4) for Hero Portrait chase pulls
   paletteAccent: string; // Hex accent for greybox emblem & subtle card glow
   supportsShowcase?: boolean;
   supportsBorderless?: boolean;
@@ -44,6 +45,7 @@ export type DebugPackOverride =
   | 'mythic_climax'
   | 'borderless_bonus'
   | 'grimoire_showcase'
+  | 'hero_portrait'
   | 'gilded_foil'
   | 'double_hit';
 
@@ -87,6 +89,7 @@ export function getCardEscalationTier(instance: PackCardInstance): EscalationTie
 
   if (
     card.rarity === 'mythic' ||
+    frameTreatment === 'hero' ||
     slotRole === 'double_hit' ||
     (card.rarity === 'rare' && (hasAltFrame || isGildedFoil))
   ) {
