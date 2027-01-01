@@ -11,4 +11,6 @@ A tactile 3D **Cozy Tabletop Alchemy** TCG booster box and pack-opening vertical
 ## Documentation
 
 - [Asset Plan, Style Bible & 30-Card Cast Blueprint](docs/asset_plan.md) — v2 Dual-Medium style lock (*Ember* Core impasto oil + *Living Ink* watercolor/ink Showcase + crisp engine assets), Anti-Sameness & Cast Diversity Matrix, Opening Screen & tabletop stage specs, Set 01 (30 character-first cards), and locked calibration prompts.
+- [World & Lore Bible](docs/lore_bible.md) — Living narrative canon (v1.2): cosmology of the Mist, Ink & Ember, macro frontier powers, three-tier creature taxonomy, mistlure canon lock, and expanded roster (`031`–`050`).
+- [Sprite Artist Briefs (Cards 031–050)](docs/set_02_sprite_artist_briefs.md) — Scene-first `@sprite-artist` visual briefs and staging targets for cards `031`–`050`.
 - [Phased Implementation Plan](docs/implementation_plan.md) — Full system architecture, FSM, Phase 1 greybox breakdown, and Phase 2 shader & Foley integration.

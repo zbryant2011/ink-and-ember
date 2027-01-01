@@ -386,7 +386,15 @@ export function BinderCardInspect({
             </div>
             {card.altArtId && (
               <p className="binder-ledger-alt-note">
-                Featured <em>Living Ink</em> alternate illustration available in Borderless &amp; Grimoire Showcase pulls.
+                {card.altArtId === card.artId ? (
+                  <>
+                    Painted in the <em>Living Ink</em> showcase style — full-bleed vertical plate shines in Borderless &amp; Grimoire Showcase pulls.
+                  </>
+                ) : (
+                  <>
+                    Featured <em>Living Ink</em> alternate illustration available in Borderless &amp; Grimoire Showcase pulls.
+                  </>
+                )}
               </p>
             )}
           </div>

@@ -528,6 +528,10 @@ export const useCollectionStore = create<CollectionStoreState>((set, get) => ({
       ['vesper-flame-shaper', 'showcase', false, 1],
       ['aurelia-first-scribe', 'borderless', true, 1],
       ['solenne-and-kestrel', 'standard', false, 1],
+      ['kethra-kilnspire-factor', 'borderless', false, 1],
+      ['orrin-ash-boughs', 'showcase', false, 1],
+      ['saltflat-tidebeast', 'standard', false, 1],
+      ['the-pale-cartographer', 'borderless', true, 1],
     ];
     const variants: Record<string, CollectedVariantEntry> = {};
     let totalCardsPulled = 0;

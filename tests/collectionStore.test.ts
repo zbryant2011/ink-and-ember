@@ -96,10 +96,10 @@ describe('collectionStore & binder helpers', () => {
 
     const stats = getCollectionStats(state.variants);
     expect(stats.uniqueCardsOwned).toBe(1);
-    expect(stats.totalSetCards).toBe(30);
+    expect(stats.totalSetCards).toBe(50);
     expect(stats.totalCopies).toBe(3);
     expect(stats.uniqueAltArtsOwned).toBe(1);
-    expect(stats.totalDedicatedAltArts).toBe(13);
+    expect(stats.totalDedicatedAltArts).toBe(25);
     expect(stats.totalFoilVariantsOwned).toBe(1);
 
     state.markCardSeen(MOCK_SET[1].id);
@@ -128,7 +128,7 @@ describe('collectionStore & binder helpers', () => {
 
     const st = useCollectionStore.getState();
 
-    // Master all = 30 slots, 2 owned, 28 empty
+    // Master all = 50 slots, 2 owned, 48 empty
     const masterAll = buildBinderSlots({
       variants: st.variants,
       unseenCardIds: st.unseenCardIds,
@@ -136,11 +136,11 @@ describe('collectionStore & binder helpers', () => {
       tab: 'all',
       circle: 'all',
     });
-    expect(masterAll).toHaveLength(30);
+    expect(masterAll).toHaveLength(50);
     expect(masterAll.filter((s) => s.kind === 'owned')).toHaveLength(2);
-    expect(masterAll.filter((s) => s.kind === 'empty')).toHaveLength(28);
+    expect(masterAll.filter((s) => s.kind === 'empty')).toHaveLength(48);
 
-    // Master special = 13 dedicated chase slots (Maren & Aurelia filled)
+    // Master special = 25 dedicated chase slots (Maren & Aurelia filled)
     const masterSpecial = buildBinderSlots({
       variants: st.variants,
       unseenCardIds: st.unseenCardIds,
@@ -148,9 +148,23 @@ describe('collectionStore & binder helpers', () => {
       tab: 'special',
       circle: 'all',
     });
-    expect(masterSpecial).toHaveLength(13);
+    expect(masterSpecial).toHaveLength(25);
     expect(masterSpecial.filter((s) => s.kind === 'owned')).toHaveLength(2);
     expect(masterSpecial.every((s) => s.isSpecialChase)).toBe(true);
+
+    // Master faction filters for expanded frontier factions
+    expect(
+      buildBinderSlots({ variants: st.variants, unseenCardIds: st.unseenCardIds, viewMode: 'master', tab: 'all', circle: 'Kilnspire' }),
+    ).toHaveLength(3);
+    expect(
+      buildBinderSlots({ variants: st.variants, unseenCardIds: st.unseenCardIds, viewMode: 'master', tab: 'all', circle: 'Freebooter' }),
+    ).toHaveLength(2);
+    expect(
+      buildBinderSlots({ variants: st.variants, unseenCardIds: st.unseenCardIds, viewMode: 'master', tab: 'all', circle: 'Wild' }),
+    ).toHaveLength(9);
+    expect(
+      buildBinderSlots({ variants: st.variants, unseenCardIds: st.unseenCardIds, viewMode: 'master', tab: 'all', circle: 'Subterfuge' }),
+    ).toHaveLength(2);
 
     // Owned Copies all = 3 separate variant sleeves
     const ownedAll = buildBinderSlots({

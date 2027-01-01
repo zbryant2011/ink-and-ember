@@ -876,8 +876,10 @@ function renderStandardCard(
     ctx.stroke();
 
     ctx.fillStyle = '#4A3726';
-    ctx.font = 'italic 28px "EB Garamond", Georgia, serif';
-    wrapText(ctx, `“${card.flavorText}”`, 144, divY + 20, 736, 36);
+    const flavorSize = card.flavorText.length > 120 ? 25 : 28;
+    const flavorLH = card.flavorText.length > 120 ? 32 : 36;
+    ctx.font = `italic ${flavorSize}px "EB Garamond", Georgia, serif`;
+    wrapText(ctx, `“${card.flavorText}”`, 144, divY + 20, 736, flavorLH);
 
     // Footer along bottom wood rail (y=1386)
     ctx.save();
@@ -1002,8 +1004,10 @@ function renderStandardCard(
   ctx.stroke();
 
   ctx.fillStyle = '#4A3A2B';
-  ctx.font = 'italic 30px "EB Garamond", Georgia, serif';
-  wrapText(ctx, `“${card.flavorText}”`, 112, divY + 26, W - 224, 40);
+  const fallbackFlavorSize = card.flavorText.length > 120 ? 27 : 30;
+  const fallbackFlavorLH = card.flavorText.length > 120 ? 35 : 40;
+  ctx.font = `italic ${fallbackFlavorSize}px "EB Garamond", Georgia, serif`;
+  wrapText(ctx, `“${card.flavorText}”`, 112, divY + 26, W - 224, fallbackFlavorLH);
 
   ctx.fillStyle = '#534131';
   ctx.font = '600 22px "Cinzel", Georgia, serif';
@@ -1096,8 +1100,10 @@ function renderBorderlessCard(
   const afterY = wrapText(ctx, card.rulesText, 82, 1026, W - 164, 48);
 
   ctx.fillStyle = 'rgba(232,213,178,0.82)';
-  ctx.font = 'italic 30px "EB Garamond", Georgia, serif';
-  wrapText(ctx, `“${card.flavorText}”`, 82, Math.min(1210, afterY + 26), W - 164, 40);
+  const flavorSize = card.flavorText.length > 120 ? 26 : 30;
+  const flavorLH = card.flavorText.length > 120 ? 34 : 40;
+  ctx.font = `italic ${flavorSize}px "EB Garamond", Georgia, serif`;
+  wrapText(ctx, `“${card.flavorText}”`, 82, Math.min(1210, afterY + 26), W - 164, flavorLH);
 
   // Footer
   ctx.fillStyle = '#D2B177';
@@ -1184,8 +1190,10 @@ function renderShowcaseCard(
     ctx.stroke();
 
     ctx.fillStyle = '#513C2A';
-    ctx.font = 'italic 26px "EB Garamond", Georgia, serif';
-    wrapText(ctx, `“${card.flavorText}”`, 214, divY + 16, 596, 33);
+    const flavorSize = card.flavorText.length > 115 ? 23 : 26;
+    const flavorLH = card.flavorText.length > 115 ? 28 : 33;
+    ctx.font = `italic ${flavorSize}px "EB Garamond", Georgia, serif`;
+    wrapText(ctx, `“${card.flavorText}”`, 214, divY + 16, 596, flavorLH);
 
     // Footer centered inside the clean bottom parchment margin (y=1402..1418)
     ctx.fillStyle = '#3E2D1E';
@@ -1315,8 +1323,10 @@ function renderShowcaseCard(
   const afterY = wrapText(ctx, card.rulesText, 126, 962, W - 252, 48);
 
   ctx.fillStyle = '#4B3624';
-  ctx.font = 'italic 30px "EB Garamond", Georgia, serif';
-  wrapText(ctx, `“${card.flavorText}”`, 126, Math.min(1170, afterY + 26), W - 252, 40);
+  const fallbackFlavorSize = card.flavorText.length > 115 ? 26 : 30;
+  const fallbackFlavorLH = card.flavorText.length > 115 ? 34 : 40;
+  ctx.font = `italic ${fallbackFlavorSize}px "EB Garamond", Georgia, serif`;
+  wrapText(ctx, `“${card.flavorText}”`, 126, Math.min(1170, afterY + 26), W - 252, fallbackFlavorLH);
 
   ctx.fillStyle = '#2C1D12';
   ctx.font = '700 22px "Cinzel", Georgia, serif';

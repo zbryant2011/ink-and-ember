@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ASSET_MANIFEST } from '../src/assets/assetManifest';
 import { generatePack, MOCK_SET } from '../src/data/mockSet';
-import { getCardEscalationTier } from '../src/data/types';
+import { getCardEscalationTier, getCardGuildCircle } from '../src/data/types';
 
 function createSeededRng(seed: number): () => number {
   let state = seed >>> 0;
@@ -14,38 +14,55 @@ function createSeededRng(seed: number): () => number {
 }
 
 describe('MOCK_SET integrity', () => {
-  it('contains 30 unique Set 01 cards with expected rarity counts and alt-art mappings', () => {
-    expect(MOCK_SET).toHaveLength(30);
+  it('contains 50 unique unified initial set cards with expected rarity counts, alt-art mappings, and zero orphan card textures', () => {
+    expect(MOCK_SET).toHaveLength(50);
     const ids = new Set(MOCK_SET.map((c) => c.id));
-    expect(ids.size).toBe(30);
+    expect(ids.size).toBe(50);
 
     const artIds = new Set(MOCK_SET.map((c) => c.artId));
-    expect(artIds.size).toBe(30);
-    for (const card of MOCK_SET) {
+    expect(artIds.size).toBe(50);
+    const referencedTextures = new Set<string>();
+    MOCK_SET.forEach((card, index) => {
       expect(card.artId in ASSET_MANIFEST.textures, `Missing manifest key ${card.artId}`).toBe(true);
-    }
+      referencedTextures.add(card.artId);
+      const expectedSetNumber = `${String(index + 1).padStart(3, '0')}/050`;
+      expect(card.setNumber).toBe(expectedSetNumber);
+      expect(card.setNumber).toMatch(/^\d{3}\/050$/);
 
-    expect(MOCK_SET.filter((c) => c.rarity === 'common')).toHaveLength(12);
-    expect(MOCK_SET.filter((c) => c.rarity === 'uncommon')).toHaveLength(9);
-    expect(MOCK_SET.filter((c) => c.rarity === 'rare')).toHaveLength(6);
-    expect(MOCK_SET.filter((c) => c.rarity === 'mythic')).toHaveLength(3);
+      const suffix = card.typeLine.split('—').pop()?.trim();
+      expect(getCardGuildCircle(card), `Circle mismatch on ${card.id}`).toBe(suffix);
+    });
+
+    expect(MOCK_SET.filter((c) => c.rarity === 'common')).toHaveLength(17);
+    expect(MOCK_SET.filter((c) => c.rarity === 'uncommon')).toHaveLength(14);
+    expect(MOCK_SET.filter((c) => c.rarity === 'rare')).toHaveLength(13);
+    expect(MOCK_SET.filter((c) => c.rarity === 'mythic')).toHaveLength(6);
 
     const highRarity = MOCK_SET.filter((c) => c.rarity === 'rare' || c.rarity === 'mythic');
-    expect(highRarity).toHaveLength(9);
+    expect(highRarity).toHaveLength(19);
     for (const card of highRarity) {
-      expect(card.altArtId, `Missing altArtId on ${card.id}`).toBeTruthy();
+      expect(card.supportsBorderless, `Expected supportsBorderless on ${card.id}`).toBe(true);
+      expect(card.supportsShowcase, `Expected supportsShowcase on ${card.id}`).toBe(true);
     }
 
     const withAltArt = MOCK_SET.filter((c) => Boolean(c.altArtId));
-    expect(withAltArt).toHaveLength(13);
+    expect(withAltArt).toHaveLength(25);
     const altIds = new Set<string>();
     for (const card of withAltArt) {
       expect(card.altArtId! in ASSET_MANIFEST.textures, `Missing manifest key ${card.altArtId}`).toBe(true);
       expect(card.supportsBorderless, `Expected supportsBorderless on ${card.id}`).toBe(true);
       expect(card.supportsShowcase, `Expected supportsShowcase on ${card.id}`).toBe(true);
       altIds.add(card.altArtId!);
+      referencedTextures.add(card.altArtId!);
     }
-    expect(altIds.size).toBe(13);
+    expect(altIds.size).toBe(25);
+
+    const manifestCardKeys = Object.keys(ASSET_MANIFEST.textures).filter(
+      (k) => k.startsWith('card_art_') || k.startsWith('card_alt_'),
+    );
+    for (const key of manifestCardKeys) {
+      expect(referencedTextures.has(key), `Orphaned card texture in manifest: ${key}`).toBe(true);
+    }
   });
 });
 

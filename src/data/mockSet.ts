@@ -7,15 +7,15 @@ import type {
 } from './types';
 
 /**
- * Set 01: First Pour — Complete 30-Card Character-First Cast
- * 12 Common · 9 Uncommon · 6 Rare · 3 Mythic
- * Rare & Mythic cards each pair a 1:1 standard plate with a dedicated 3:4 alt-art plate.
+ * Ink & Ember — Unified Initial Card Set (50 Cards: 001–050)
+ * 17 Common · 14 Uncommon · 13 Rare · 6 Mythic
+ * 25 Living Ink / Alt-Art plates (including 6 primary Living Ink showcase plates).
+ * setNumber denominators are derived dynamically from RAW_CARDS.length.
  */
-export const MOCK_SET: CardDefinition[] = [
+const RAW_CARDS: Array<Omit<CardDefinition, 'setNumber'>> = [
   // ── Commons (12) ──────────────────────────────────────────────────────────
   {
     id: 'pip-lantern-runner',
-    setNumber: '001/030',
     name: 'Pip, Dusk-Watch Lantern-Runner',
     essenceCost: 1,
     typeLine: 'Character — Emberwright',
@@ -27,7 +27,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'maren-cliff-herbalist',
-    setNumber: '002/030',
     name: 'Maren, Cliff-Terrace Herbalist',
     essenceCost: 1,
     typeLine: 'Character — Herbalist',
@@ -42,7 +41,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'toby-dispatch-page',
-    setNumber: '003/030',
     name: 'Toby, Sealed-Dispatch Page',
     essenceCost: 1,
     typeLine: 'Character — Scribe',
@@ -54,7 +52,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'bramble-threshold-sentinel',
-    setNumber: '004/030',
     name: 'Bramble, Threshold Sentinel',
     essenceCost: 1,
     typeLine: 'Companion — Hearth',
@@ -69,7 +66,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'oren-tinker-smith',
-    setNumber: '005/030',
     name: 'Oren, Ridge-Road Tinker-Smith',
     essenceCost: 2,
     typeLine: 'Character — Artificer',
@@ -81,7 +77,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'linnea-glider-courier',
-    setNumber: '006/030',
     name: 'Linnea, High-Gale Glider-Courier',
     essenceCost: 2,
     typeLine: 'Character — Wayfarer',
@@ -93,7 +88,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'hearth-moth-guides',
-    setNumber: '007/030',
     name: 'Hearth-Moth Guides',
     essenceCost: 1,
     typeLine: 'Companion — Emberwright',
@@ -105,7 +99,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'davos-provisioner',
-    setNumber: '008/030',
     name: "Davos, Wayfarer's Provisioner",
     essenceCost: 2,
     typeLine: 'Character — Hearth',
@@ -117,7 +110,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'fenn-storm-alchemist',
-    setNumber: '009/030',
     name: 'Fenn, Storm-Catch Alchemist',
     essenceCost: 2,
     typeLine: 'Character — Herbalist',
@@ -129,7 +121,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'first-ember-of-the-hearth',
-    setNumber: '010/030',
     name: 'First Ember of the Hearth',
     essenceCost: 1,
     typeLine: 'Moment — Hearth',
@@ -141,7 +132,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'oath-ground-indigo',
-    setNumber: '011/030',
     name: 'Oath-Ground Indigo',
     essenceCost: 1,
     typeLine: 'Relic — Scribe',
@@ -153,7 +143,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'field-book-outer-reaches',
-    setNumber: '012/030',
     name: 'Field-Book of the Outer Reaches',
     essenceCost: 1,
     typeLine: 'Relic — Herbalist',
@@ -167,7 +156,6 @@ export const MOCK_SET: CardDefinition[] = [
   // ── Uncommons (9) ─────────────────────────────────────────────────────────
   {
     id: 'halima-glasswright',
-    setNumber: '013/030',
     name: 'Halima, Sun-Lens Glasswright',
     essenceCost: 3,
     typeLine: 'Character — Emberwright',
@@ -182,7 +170,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'bram-horologist',
-    setNumber: '014/030',
     name: 'Bram, Meridian Horologist',
     essenceCost: 2,
     typeLine: 'Character — Artificer',
@@ -196,7 +183,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'nori-horizon-scout',
-    setNumber: '015/030',
     name: 'Nori, Belfry Horizon-Scout',
     essenceCost: 2,
     typeLine: 'Character — Wayfarer',
@@ -210,7 +196,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'elowen-ward-binder',
-    setNumber: '016/030',
     name: 'Elowen, Ward-Stitch Binder',
     essenceCost: 3,
     typeLine: 'Character — Scribe',
@@ -224,7 +209,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'barnaby-dusk-courier',
-    setNumber: '017/030',
     name: 'Barnaby, Dusk-Winged Courier',
     essenceCost: 2,
     typeLine: 'Companion — Hearth',
@@ -239,7 +223,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'rook-sunken-pass',
-    setNumber: '018/030',
     name: 'Rook, Sunken-Pass Trailblazer',
     essenceCost: 3,
     typeLine: 'Character — Wayfarer',
@@ -253,7 +236,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'to-those-still-on-the-road',
-    setNumber: '019/030',
     name: 'To Those Still on the Road',
     essenceCost: 2,
     typeLine: 'Moment — Hearth',
@@ -267,7 +249,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'guildhall-sun-orrery',
-    setNumber: '020/030',
     name: 'The Guildhall Sun-Orrery',
     essenceCost: 3,
     typeLine: 'Relic — Artificer',
@@ -281,7 +262,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'charter-of-the-open-road',
-    setNumber: '021/030',
     name: 'Charter of the Open Road',
     essenceCost: 2,
     typeLine: 'Moment — Scribe',
@@ -297,7 +277,6 @@ export const MOCK_SET: CardDefinition[] = [
   // ── Rares (6 · Dedicated Alt-Art Plates) ──────────────────────────────────
   {
     id: 'tomas-hearth-keep',
-    setNumber: '022/030',
     name: 'Tomas, Keeper of the Hearth-Keep',
     essenceCost: 4,
     typeLine: 'Hero — Hearth',
@@ -312,7 +291,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'sora-sun-ink-cartographer',
-    setNumber: '023/030',
     name: 'Sora, Sun-Ink Cartographer',
     essenceCost: 3,
     typeLine: 'Hero — Scribe',
@@ -327,7 +305,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'gideon-sun-orchard',
-    setNumber: '024/030',
     name: 'Gideon, Warden of the Sun-Orchard',
     essenceCost: 4,
     typeLine: 'Hero — Herbalist',
@@ -342,7 +319,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'vesper-flame-shaper',
-    setNumber: '025/030',
     name: 'Vesper, Crucible Flame-Shaper',
     essenceCost: 4,
     typeLine: 'Hero — Emberwright',
@@ -357,7 +333,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'crossroads-bell-court',
-    setNumber: '026/030',
     name: 'The Crossroads Bell-Court',
     essenceCost: 3,
     typeLine: 'Landmark — Wayfarer',
@@ -372,7 +347,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'hearth-keep-guest-ledger',
-    setNumber: '027/030',
     name: 'The Hearth-Keep Guest Ledger',
     essenceCost: 3,
     typeLine: 'Relic — Scribe',
@@ -389,7 +363,6 @@ export const MOCK_SET: CardDefinition[] = [
   // ── Mythics (3 · Dedicated Alt-Art Plates + Gilded Foil) ──────────────────
   {
     id: 'aurelia-first-scribe',
-    setNumber: '028/030',
     name: 'Aurelia, First Scribe of the Living Word',
     essenceCost: 5,
     typeLine: 'Mythic Hero — Scribe',
@@ -404,7 +377,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'calder-unbroken-ember',
-    setNumber: '029/030',
     name: 'Calder, Bearer of the Unbroken Ember',
     essenceCost: 5,
     typeLine: 'Mythic Hero — Emberwright',
@@ -419,7 +391,6 @@ export const MOCK_SET: CardDefinition[] = [
   },
   {
     id: 'solenne-and-kestrel',
-    setNumber: '030/030',
     name: 'Solenne & Kestrel, First Beyond the Rim',
     essenceCost: 5,
     typeLine: 'Mythic Hero — Wayfarer',
@@ -432,7 +403,278 @@ export const MOCK_SET: CardDefinition[] = [
     supportsBorderless: true,
     supportsShowcase: true,
   },
+
+  // ── Expanded Frontier Roster (031–050) ────────────────────────────────────
+  {
+    id: 'vessil-salt-glass-broker',
+    name: 'Vessil, Salt-Glass Broker',
+    essenceCost: 3,
+    typeLine: 'Hero · Shellfolk — Artificer',
+    rarity: 'rare',
+    rulesText: 'Anchor a persistent Ember beacon; trade spent Ink for cross-faction passage and utility.',
+    flavorText: 'A Mist tide does not care whose banner flies over the crossing. Pay in clean brass, and I will tell you which hour the road holds.',
+    artId: 'card_art_031',
+    paletteAccent: '#CFA14E',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'orrin-ash-boughs',
+    name: 'Orrin of the Ash-Boughs',
+    essenceCost: 4,
+    typeLine: 'Hero · Barkfolk — Herbalist',
+    rarity: 'rare',
+    rulesText: 'Turn spent Ink into lasting Ember district growth and shield landmarks from frost or sabotage.',
+    flavorText: 'Humans plant stakes and call it a border. I plant winter-clover and ask the mountain if we may stay.',
+    artId: 'card_alt_032',
+    altArtId: 'card_alt_032',
+    paletteAccent: '#4A7856',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'kethra-kilnspire-factor',
+    name: 'Kethra, Kilnspire Factor',
+    essenceCost: 4,
+    typeLine: 'Hero · Cinderkin — Kilnspire',
+    rarity: 'rare',
+    rulesText: 'Overclock Ember extraction for rapid district expansion, risking swift Wild retaliation.',
+    flavorText: 'Keep your polite little hearth-songs. When the Long Frost returns, only the cities that dared to dig deep will still be breathing.',
+    artId: 'card_art_033',
+    altArtId: 'card_alt_033',
+    paletteAccent: '#D96831',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'sable-wing-yaro',
+    name: 'Sable-Wing Yaro',
+    essenceCost: 3,
+    typeLine: 'Hero · Crowfolk — Freebooter',
+    rarity: 'rare',
+    rulesText: 'Chart shifting Mist thresholds early and redirect rival raids through frontier subterfuge.',
+    flavorText: 'Guild scouts wait for a clean map. By the time their ink dries, my crew has already crossed, traded, and vanished.',
+    artId: 'card_art_034',
+    altArtId: 'card_alt_034',
+    paletteAccent: '#B87D4B',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'nimu-moth-singer',
+    name: 'Nimu, Ink-Touched Moth-Singer',
+    essenceCost: 3,
+    typeLine: 'Hero · Silkmothfolk — Scribe',
+    rarity: 'rare',
+    rulesText: 'Amplify ephemeral Living Ink spells and unwrite a rival’s active charter, ward, or buff.',
+    flavorText: 'Nothing written in Living Ink is meant to stay still. Speak the margin-note aloud, and even a stone oath remembers how to fly.',
+    artId: 'card_alt_035',
+    altArtId: 'card_alt_035',
+    paletteAccent: '#3E6378',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'saltflat-tidebeast',
+    name: 'Saltflat Tidebeast',
+    essenceCost: 4,
+    typeLine: 'Creature · Tidebeast — Wild',
+    rarity: 'uncommon',
+    rulesText: 'Breach through cracked salt-crust whenever a Mist Tide shifts, crushing unguarded outposts.',
+    flavorText: 'If the salt-crust begins to hum under your boots, drop the lantern and run uphill—something older than the road is swimming beneath you.',
+    artId: 'card_art_036',
+    paletteAccent: '#6A8A94',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'gorge-driftkin',
+    name: 'Gorge Driftkin',
+    essenceCost: 2,
+    typeLine: 'Creature · Driftkin — Wild',
+    rarity: 'common',
+    rulesText: 'Bank silently off canyon thermals to ambush airborne scouts or raid lightly guarded caravans.',
+    flavorText: 'They do not flap so much as lean into the Mist’s breath—silent until their claws rake the canvas of your glider.',
+    artId: 'card_art_037',
+    paletteAccent: '#B4693E',
+  },
+  {
+    id: 'lanternjaw-mistlure',
+    name: 'Lanternjaw Mistlure',
+    essenceCost: 2,
+    typeLine: 'Creature · Mistlure — Wild',
+    rarity: 'common',
+    rulesText: 'Lift a glowing amber throat-bulb like a guild hearth-lantern to lure overextended foes off the road.',
+    flavorText: 'Count the lanterns along the Rim-road. If there is one more tonight than there was at sunset, do not step off the cobbles.',
+    artId: 'card_art_038',
+    paletteAccent: '#D4943A',
+  },
+  {
+    id: 'unbound-inkwrought',
+    name: 'Unbound Inkwrought',
+    essenceCost: 3,
+    typeLine: 'Creature · Inkwrought — Wild',
+    rarity: 'uncommon',
+    rulesText: 'Leap from an unsealed folio to strike hard, then dissipate unless fed fresh parchment.',
+    flavorText: 'The apprentice forgot the salt-ring around the drying desk. By midnight, the border treaty had grown antlers and kicked the door off its hinges.',
+    artId: 'card_alt_039',
+    altArtId: 'card_alt_039',
+    paletteAccent: '#3C5278',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'glasskiln-emberbound',
+    name: 'Glasskiln Emberbound',
+    essenceCost: 3,
+    typeLine: 'Creature · Emberbound — Wild',
+    rarity: 'uncommon',
+    rulesText: 'Radiate kiln-bright heat that warps rival wards and shatters brittle ink-constructs on contact.',
+    flavorText: 'Leave a glass-kiln unbanked past midnight and the molten amber forgets the mold—stepping down off the blowpipe on three slender, glowing legs.',
+    artId: 'card_art_040',
+    altArtId: 'card_alt_040',
+    paletteAccent: '#E08635',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'chimney-ashsprites',
+    name: 'Chimney Ashsprites',
+    essenceCost: 1,
+    typeLine: 'Creature · Ashsprite — Wild',
+    rarity: 'common',
+    rulesText: 'Nest in warm flues to pilfer stray Ink reserves and chip away at unguarded hearth-wards.',
+    flavorText: 'Leave a pinch of dried sage on the mantle and they will keep your flue clean all winter. Forget twice, and they will eat your ledgers.',
+    artId: 'card_art_041',
+    paletteAccent: '#DE6F2C',
+  },
+  {
+    id: 'the-pale-cartographer',
+    name: 'The Pale Cartographer',
+    essenceCost: 5,
+    typeLine: 'Mythic Spirit · Threshold — Wild',
+    rarity: 'mythic',
+    rulesText: 'Stride across raw grass in silver Mist to relocate frontier landmarks and open unblockable crossings.',
+    flavorText: 'Where its hem brushes raw grass, cobblestones from a vanished century rise for ten heartbeats—and then sink back beneath the dew.',
+    artId: 'card_art_042',
+    altArtId: 'card_alt_042',
+    paletteAccent: '#9AB6C9',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'vaelor-frost-bell-remnant',
+    name: 'Vaelor, Frost-Bell Remnant',
+    essenceCost: 5,
+    typeLine: 'Mythic Spirit · Remnant — Wild',
+    rarity: 'mythic',
+    rulesText: 'Toll frosted bronze bells across the ridge, locking over-extracted Ember engines in a local Long Frost.',
+    flavorText: 'The miners laughed when the first bell tolled in the fog. By the third ring, the smelter-rivers had frozen mid-pour.',
+    artId: 'card_alt_043',
+    altArtId: 'card_alt_043',
+    paletteAccent: '#5B96B0',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'hearthroot-warden',
+    name: 'Hearthroot Warden',
+    essenceCost: 5,
+    typeLine: 'Mythic Spirit · Warden — Wild',
+    rarity: 'mythic',
+    rulesText: 'Cradle pale jade Mist to shield unspoiled valleys and punish anyone who strips a landmark bare.',
+    flavorText: 'It bore no malice toward the timber-cutters, any more than a landslide bears malice toward a fence.',
+    artId: 'card_art_044',
+    altArtId: 'card_alt_044',
+    paletteAccent: '#4E8A6E',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'kilnspire-smelter-terrace',
+    name: 'Kilnspire Smelter-Terrace',
+    essenceCost: 3,
+    typeLine: 'Landmark · Industrial — Kilnspire',
+    rarity: 'uncommon',
+    rulesText: 'Generate high-yield persistent Ember to fuel rapid expansion while stirring Wild hostility.',
+    flavorText: 'Hearth-Keep warms a tavern. Kilnspire warms a hundred thousand souls—and asks the mountain to pay the difference.',
+    artId: 'card_art_045',
+    paletteAccent: '#C9622B',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'salt-rim-drift-market',
+    name: 'Salt-Rim Drift Market',
+    essenceCost: 3,
+    typeLine: 'Landmark · Outpost — Freebooter',
+    rarity: 'uncommon',
+    rulesText: 'Exchange Ink and Ember across factions, striking camp to relocate whenever a Mist Tide turns.',
+    flavorText: 'Everything is lashed to iron stakes so the whole town can be packed onto pack-beasts in twenty minutes flat.',
+    artId: 'card_art_046',
+    altArtId: 'card_alt_046',
+    paletteAccent: '#C88F42',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'salt-the-ember-core',
+    name: 'Salt the Ember Core',
+    essenceCost: 2,
+    typeLine: 'Tactic · Removal — Subterfuge',
+    rarity: 'common',
+    rulesText: 'Fling brine-soaked ash into a rival hearth-vent to quench and shatter their persistent Ember district.',
+    flavorText: 'You do not need an army to topple a watchtower. One pouch of kiln-brine in the hearth-vent turns a fortress into an icebox by dawn.',
+    artId: 'card_art_047',
+    paletteAccent: '#8B6A52',
+  },
+  {
+    id: 'counterfeit-wax-and-mistlure',
+    name: 'Counterfeit Wax & Mistlure',
+    essenceCost: 2,
+    typeLine: 'Tactic · Sabotage — Subterfuge',
+    rarity: 'common',
+    rulesText: 'Plant a forged guild seal and jarred mistlure frond to turn the nearest frontier beast onto a rival hold.',
+    flavorText: 'A forged Wayfarer seal points the caravan left; a jarred mistlure frond calls the canyon-pack right. Neither side ever sees the hand that lit the fuse.',
+    artId: 'card_art_048',
+    paletteAccent: '#B84B35',
+  },
+  {
+    id: 'brass-chronicle-of-kilnspire',
+    name: 'The Brass Chronicle of Kilnspire',
+    essenceCost: 4,
+    typeLine: 'Relic · Chronicle — Kilnspire',
+    rarity: 'rare',
+    rulesText: 'Unspool Solenne’s frost-sealed cylinder to uncover hidden thresholds and spark a race for new passes.',
+    flavorText: 'When the frost-sealed cylinder finally cracked open on the Bell-Court table, the silence was louder than any warning bell.',
+    artId: 'card_alt_049',
+    altArtId: 'card_alt_049',
+    paletteAccent: '#C89B46',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'flare-of-the-molten-ledger',
+    name: 'Flare of the Molten Ledger',
+    essenceCost: 4,
+    typeLine: 'Event · Crisis — Hearth',
+    rarity: 'rare',
+    rulesText: 'Answer a burning signature by summoning an allied Hero directly onto a contested threshold.',
+    flavorText: 'Tomas never locked the front door, because a signature in the Guest Ledger is a promise—and tonight, three pages are burning gold.',
+    artId: 'card_alt_050',
+    altArtId: 'card_alt_050',
+    paletteAccent: '#E0782F',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
 ];
+
+const TOTAL_CARDS_STR = String(RAW_CARDS.length).padStart(3, '0');
+
+export const MOCK_SET: CardDefinition[] = RAW_CARDS.map((card, index) => ({
+  ...card,
+  setNumber: `${String(index + 1).padStart(3, '0')}/${TOTAL_CARDS_STR}`,
+}));
 
 const BY_RARITY: Record<Rarity, CardDefinition[]> = {
   common: MOCK_SET.filter((c) => c.rarity === 'common'),

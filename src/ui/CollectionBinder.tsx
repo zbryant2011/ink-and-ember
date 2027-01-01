@@ -140,6 +140,35 @@ function CircleGlyph({ circle }: { circle: GuildCircle }) {
           <line x1="6" y1="12" x2="18" y2="12" stroke="currentColor" strokeWidth="1.3" opacity="0.65" />
         </svg>
       );
+    case 'Kilnspire':
+      return (
+        <svg viewBox="0 0 24 24" className="binder-glyph" aria-hidden="true">
+          <path d="M5 20h14M7 20v-4h10v4M8.5 16l1-7h5l1 7M10 9l2-5 2 5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+          <circle cx="12" cy="14" r="1.8" fill="currentColor" opacity="0.7" />
+        </svg>
+      );
+    case 'Freebooter':
+      return (
+        <svg viewBox="0 0 24 24" className="binder-glyph" aria-hidden="true">
+          <path d="M6 20V5M6 6h12l-3.2 4L18 14H6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M9 18c2-1.4 4.5-1.4 7 0" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity="0.65" />
+        </svg>
+      );
+    case 'Wild':
+      return (
+        <svg viewBox="0 0 24 24" className="binder-glyph" aria-hidden="true">
+          <path d="M12 19v-5M12 14c-3.2 0-5.5-2.6-6-6M12 14c3.2 0 5.5-2.6 6-6M7.5 10.5l-2.5-2M16.5 10.5l2.5-2M9.5 12V7.5M14.5 12V7.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M4.5 19.5c2.2-1.4 4.4-1.4 6.6 0 2.2 1.4 4.4 1.4 6.6 0" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" opacity="0.6" />
+        </svg>
+      );
+    case 'Subterfuge':
+      return (
+        <svg viewBox="0 0 24 24" className="binder-glyph" aria-hidden="true">
+          <circle cx="12" cy="12" r="6.8" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M12 7.5v9M8 12l4-2.5 4 2.5-4 2.5-4-2.5Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" opacity="0.8" />
+          <path d="M9 18.2l-1.4 2.8 4.4-1.5 4.4 1.5-1.4-2.8" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+        </svg>
+      );
   }
 }
 
@@ -783,14 +812,14 @@ export function CollectionBinder() {
             id="select-binder-circle"
             className="binder-circle-select"
             value={circleFilter}
-            aria-label="Filter by Guild Circle"
+            aria-label="Filter by Circle or Faction"
             onChange={(e) => {
               setCircleFilter(e.target.value as 'all' | GuildCircle);
               setSpreadIndex(0);
               setFlipState(null);
             }}
           >
-            <option value="all">All Circles</option>
+            <option value="all">All Factions</option>
             {GUILD_CIRCLES.map((c) => (
               <option key={c} value={c}>
                 {c}
