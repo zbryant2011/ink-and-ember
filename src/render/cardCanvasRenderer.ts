@@ -1,7 +1,13 @@
 import * as THREE from 'three';
 import { drawImageCover, requestManifestImage } from '../assets/assetLoader';
 import { ASSET_MANIFEST, type TextureAssetKey } from '../assets/assetManifest';
-import type { CardDefinition, CardFrameTreatment, PackCardInstance, Rarity } from '../data/types';
+import {
+  formatFlavorQuote,
+  type CardDefinition,
+  type CardFrameTreatment,
+  type PackCardInstance,
+  type Rarity,
+} from '../data/types';
 
 export const CARD_CANVAS_WIDTH = 1024;
 export const CARD_CANVAS_HEIGHT = 1434;
@@ -174,6 +180,83 @@ function wrapText(
     currY += lineHeight;
   }
   return currY;
+}
+
+function measureWrappedLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+): string[] {
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let line = '';
+  for (let i = 0; i < words.length; i++) {
+    const testLine = line ? `${line} ${words[i]}` : words[i];
+    if (ctx.measureText(testLine).width > maxWidth && line) {
+      lines.push(line);
+      line = words[i];
+    } else {
+      line = testLine;
+    }
+  }
+  if (line) {
+    lines.push(line);
+  }
+  return lines;
+}
+
+interface StoryFlavorBlockOptions {
+  centerX: number;
+  boxTop: number;
+  boxHeight: number;
+  maxWidth: number;
+  color: string;
+  sizes: number[];
+  lineHeightRatio?: number;
+  shadowColor?: string;
+  shadowBlur?: number;
+}
+
+function drawStoryFlavorBlock(
+  ctx: CanvasRenderingContext2D,
+  flavorText: string,
+  opts: StoryFlavorBlockOptions,
+): void {
+  const quoted = formatFlavorQuote(flavorText);
+  const ratio = opts.lineHeightRatio ?? 1.32;
+  let chosenSize = opts.sizes[opts.sizes.length - 1];
+  let chosenLH = Math.round(chosenSize * ratio);
+  let chosenLines: string[] = [];
+
+  for (const size of opts.sizes) {
+    ctx.font = `italic ${size}px "EB Garamond", Georgia, serif`;
+    const lines = measureWrappedLines(ctx, quoted, opts.maxWidth);
+    const lh = Math.round(size * ratio);
+    const blockHeight = (lines.length - 1) * lh + size;
+    chosenSize = size;
+    chosenLH = lh;
+    chosenLines = lines;
+    if (blockHeight <= opts.boxHeight) {
+      break;
+    }
+  }
+
+  const blockHeight = (chosenLines.length - 1) * chosenLH + chosenSize;
+  const startY = opts.boxTop + Math.max(0, (opts.boxHeight - blockHeight) / 2);
+
+  ctx.save();
+  ctx.font = `italic ${chosenSize}px "EB Garamond", Georgia, serif`;
+  ctx.fillStyle = opts.color;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  if (opts.shadowColor && opts.shadowBlur) {
+    ctx.shadowColor = opts.shadowColor;
+    ctx.shadowBlur = opts.shadowBlur;
+  }
+  chosenLines.forEach((ln, idx) => {
+    ctx.fillText(ln, opts.centerX, startY + idx * chosenLH);
+  });
+  ctx.restore();
 }
 
 function seedFromString(str: string): number {
@@ -861,25 +944,37 @@ function renderStandardCard(
     ctx.fillText(card.typeLine, 126, 860, 680);
 
     // Rules & flavor inside lower parchment box (x=115..916, y=958..1335)
-    ctx.fillStyle = '#1E1610';
-    ctx.font = '400 34px "EB Garamond", Georgia, serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    const afterRulesY = wrapText(ctx, card.rulesText, 144, 988, 736, 44);
+    const rulesText = card.rulesText?.trim();
+    if (rulesText) {
+      ctx.fillStyle = '#1E1610';
+      ctx.font = '400 34px "EB Garamond", Georgia, serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      const afterRulesY = wrapText(ctx, rulesText, 144, 988, 736, 44);
 
-    ctx.strokeStyle = 'rgba(130,96,52,0.45)';
-    ctx.lineWidth = 2;
-    const divY = Math.min(1176, afterRulesY + 16);
-    ctx.beginPath();
-    ctx.moveTo(184, divY);
-    ctx.lineTo(840, divY);
-    ctx.stroke();
+      ctx.strokeStyle = 'rgba(130,96,52,0.45)';
+      ctx.lineWidth = 2;
+      const divY = Math.min(1176, afterRulesY + 16);
+      ctx.beginPath();
+      ctx.moveTo(184, divY);
+      ctx.lineTo(840, divY);
+      ctx.stroke();
 
-    ctx.fillStyle = '#4A3726';
-    const flavorSize = card.flavorText.length > 120 ? 25 : 28;
-    const flavorLH = card.flavorText.length > 120 ? 32 : 36;
-    ctx.font = `italic ${flavorSize}px "EB Garamond", Georgia, serif`;
-    wrapText(ctx, `“${card.flavorText}”`, 144, divY + 20, 736, flavorLH);
+      ctx.fillStyle = '#4A3726';
+      const flavorSize = card.flavorText.length > 120 ? 25 : 28;
+      const flavorLH = card.flavorText.length > 120 ? 32 : 36;
+      ctx.font = `italic ${flavorSize}px "EB Garamond", Georgia, serif`;
+      wrapText(ctx, formatFlavorQuote(card.flavorText), 144, divY + 20, 736, flavorLH);
+    } else {
+      drawStoryFlavorBlock(ctx, card.flavorText, {
+        centerX: 512,
+        boxTop: 980,
+        boxHeight: 330,
+        maxWidth: 720,
+        color: '#2B1F15',
+        sizes: [46, 42, 38, 34, 30],
+      });
+    }
 
     // Footer along bottom wood rail (y=1386)
     ctx.save();
@@ -989,25 +1084,37 @@ function renderStandardCard(
   ctx.fillText(card.typeLine, 102, 898, W - 265);
   drawRarityGem(ctx, W - 122, 897, 22, card.rarity);
 
-  ctx.fillStyle = '#1A1614';
-  ctx.font = '400 36px "EB Garamond", Georgia, serif';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  const afterRulesY = wrapText(ctx, card.rulesText, 112, 994, W - 224, 48);
+  const rulesText = card.rulesText?.trim();
+  if (rulesText) {
+    ctx.fillStyle = '#1A1614';
+    ctx.font = '400 36px "EB Garamond", Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const afterRulesY = wrapText(ctx, rulesText, 112, 994, W - 224, 48);
 
-  ctx.strokeStyle = 'rgba(130,96,52,0.45)';
-  ctx.lineWidth = 2;
-  const divY = Math.min(1188, afterRulesY + 20);
-  ctx.beginPath();
-  ctx.moveTo(140, divY);
-  ctx.lineTo(W - 140, divY);
-  ctx.stroke();
+    ctx.strokeStyle = 'rgba(130,96,52,0.45)';
+    ctx.lineWidth = 2;
+    const divY = Math.min(1188, afterRulesY + 20);
+    ctx.beginPath();
+    ctx.moveTo(140, divY);
+    ctx.lineTo(W - 140, divY);
+    ctx.stroke();
 
-  ctx.fillStyle = '#4A3A2B';
-  const fallbackFlavorSize = card.flavorText.length > 120 ? 27 : 30;
-  const fallbackFlavorLH = card.flavorText.length > 120 ? 35 : 40;
-  ctx.font = `italic ${fallbackFlavorSize}px "EB Garamond", Georgia, serif`;
-  wrapText(ctx, `“${card.flavorText}”`, 112, divY + 26, W - 224, fallbackFlavorLH);
+    ctx.fillStyle = '#4A3A2B';
+    const fallbackFlavorSize = card.flavorText.length > 120 ? 27 : 30;
+    const fallbackFlavorLH = card.flavorText.length > 120 ? 35 : 40;
+    ctx.font = `italic ${fallbackFlavorSize}px "EB Garamond", Georgia, serif`;
+    wrapText(ctx, formatFlavorQuote(card.flavorText), 112, divY + 26, W - 224, fallbackFlavorLH);
+  } else {
+    drawStoryFlavorBlock(ctx, card.flavorText, {
+      centerX: W / 2,
+      boxTop: 978,
+      boxHeight: 312,
+      maxWidth: W - 240,
+      color: '#2B1F15',
+      sizes: [46, 42, 38, 34, 30],
+    });
+  }
 
   ctx.fillStyle = '#534131';
   ctx.font = '600 22px "Cinzel", Georgia, serif';
@@ -1094,16 +1201,30 @@ function renderBorderlessCard(
   ctx.stroke();
 
   // Rules & flavor on dark scrim
-  ctx.fillStyle = '#F5EAD5';
-  ctx.font = '400 36px "EB Garamond", Georgia, serif';
-  ctx.textBaseline = 'top';
-  const afterY = wrapText(ctx, card.rulesText, 82, 1026, W - 164, 48);
+  const rulesText = card.rulesText?.trim();
+  if (rulesText) {
+    ctx.fillStyle = '#F5EAD5';
+    ctx.font = '400 36px "EB Garamond", Georgia, serif';
+    ctx.textBaseline = 'top';
+    const afterY = wrapText(ctx, rulesText, 82, 1026, W - 164, 48);
 
-  ctx.fillStyle = 'rgba(232,213,178,0.82)';
-  const flavorSize = card.flavorText.length > 120 ? 26 : 30;
-  const flavorLH = card.flavorText.length > 120 ? 34 : 40;
-  ctx.font = `italic ${flavorSize}px "EB Garamond", Georgia, serif`;
-  wrapText(ctx, `“${card.flavorText}”`, 82, Math.min(1210, afterY + 26), W - 164, flavorLH);
+    ctx.fillStyle = 'rgba(232,213,178,0.82)';
+    const flavorSize = card.flavorText.length > 120 ? 26 : 30;
+    const flavorLH = card.flavorText.length > 120 ? 34 : 40;
+    ctx.font = `italic ${flavorSize}px "EB Garamond", Georgia, serif`;
+    wrapText(ctx, formatFlavorQuote(card.flavorText), 82, Math.min(1210, afterY + 26), W - 164, flavorLH);
+  } else {
+    drawStoryFlavorBlock(ctx, card.flavorText, {
+      centerX: W / 2,
+      boxTop: 1020,
+      boxHeight: 312,
+      maxWidth: W - 180,
+      color: '#F5EAD5',
+      sizes: [46, 42, 38, 34, 30],
+      shadowColor: 'rgba(0,0,0,0.75)',
+      shadowBlur: 8,
+    });
+  }
 
   // Footer
   ctx.fillStyle = '#D2B177';
@@ -1175,25 +1296,37 @@ function renderShowcaseCard(
     ctx.fillText(card.typeLine, 512, 894, 610);
 
     // Rules & flavor inset cleanly inside botanical corner filigree (x=206..817 clear at y=1005..1025 and y=1255..1275)
-    ctx.fillStyle = '#231A13';
-    ctx.font = '400 32px "EB Garamond", Georgia, serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    const afterY = wrapText(ctx, card.rulesText, 214, 1006, 596, 42);
+    const rulesText = card.rulesText?.trim();
+    if (rulesText) {
+      ctx.fillStyle = '#231A13';
+      ctx.font = '400 32px "EB Garamond", Georgia, serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      const afterY = wrapText(ctx, rulesText, 214, 1006, 596, 42);
 
-    ctx.strokeStyle = 'rgba(72, 48, 26, 0.42)';
-    ctx.lineWidth = 2;
-    const divY = Math.min(1176, afterY + 14);
-    ctx.beginPath();
-    ctx.moveTo(250, divY);
-    ctx.lineTo(774, divY);
-    ctx.stroke();
+      ctx.strokeStyle = 'rgba(72, 48, 26, 0.42)';
+      ctx.lineWidth = 2;
+      const divY = Math.min(1176, afterY + 14);
+      ctx.beginPath();
+      ctx.moveTo(250, divY);
+      ctx.lineTo(774, divY);
+      ctx.stroke();
 
-    ctx.fillStyle = '#513C2A';
-    const flavorSize = card.flavorText.length > 115 ? 23 : 26;
-    const flavorLH = card.flavorText.length > 115 ? 28 : 33;
-    ctx.font = `italic ${flavorSize}px "EB Garamond", Georgia, serif`;
-    wrapText(ctx, `“${card.flavorText}”`, 214, divY + 16, 596, flavorLH);
+      ctx.fillStyle = '#513C2A';
+      const flavorSize = card.flavorText.length > 115 ? 23 : 26;
+      const flavorLH = card.flavorText.length > 115 ? 28 : 33;
+      ctx.font = `italic ${flavorSize}px "EB Garamond", Georgia, serif`;
+      wrapText(ctx, formatFlavorQuote(card.flavorText), 214, divY + 16, 596, flavorLH);
+    } else {
+      drawStoryFlavorBlock(ctx, card.flavorText, {
+        centerX: W / 2,
+        boxTop: 1004,
+        boxHeight: 274,
+        maxWidth: 584,
+        color: '#2B1E14',
+        sizes: [40, 37, 34, 31, 28],
+      });
+    }
 
     // Footer centered inside the clean bottom parchment margin (y=1402..1418)
     ctx.fillStyle = '#3E2D1E';
@@ -1316,17 +1449,29 @@ function renderShowcaseCard(
   ctx.lineTo(W - 126, 1300);
   ctx.stroke();
 
-  ctx.fillStyle = '#1D1510';
-  ctx.font = '400 36px "EB Garamond", Georgia, serif';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  const afterY = wrapText(ctx, card.rulesText, 126, 962, W - 252, 48);
+  const rulesText = card.rulesText?.trim();
+  if (rulesText) {
+    ctx.fillStyle = '#1D1510';
+    ctx.font = '400 36px "EB Garamond", Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const afterY = wrapText(ctx, rulesText, 126, 962, W - 252, 48);
 
-  ctx.fillStyle = '#4B3624';
-  const fallbackFlavorSize = card.flavorText.length > 115 ? 26 : 30;
-  const fallbackFlavorLH = card.flavorText.length > 115 ? 34 : 40;
-  ctx.font = `italic ${fallbackFlavorSize}px "EB Garamond", Georgia, serif`;
-  wrapText(ctx, `“${card.flavorText}”`, 126, Math.min(1170, afterY + 26), W - 252, fallbackFlavorLH);
+    ctx.fillStyle = '#4B3624';
+    const fallbackFlavorSize = card.flavorText.length > 115 ? 26 : 30;
+    const fallbackFlavorLH = card.flavorText.length > 115 ? 34 : 40;
+    ctx.font = `italic ${fallbackFlavorSize}px "EB Garamond", Georgia, serif`;
+    wrapText(ctx, formatFlavorQuote(card.flavorText), 126, Math.min(1170, afterY + 26), W - 252, fallbackFlavorLH);
+  } else {
+    drawStoryFlavorBlock(ctx, card.flavorText, {
+      centerX: W / 2,
+      boxTop: 952,
+      boxHeight: 322,
+      maxWidth: W - 260,
+      color: '#2B1E14',
+      sizes: [46, 42, 38, 34, 30],
+    });
+  }
 
   ctx.fillStyle = '#2C1D12';
   ctx.font = '700 22px "Cinzel", Georgia, serif';
