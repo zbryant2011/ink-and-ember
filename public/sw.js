@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ink-and-ember-v2';
+const CACHE_NAME = 'ink-and-ember-v3';
 const PRECACHE_URLS = [
   './manifest.webmanifest',
   './icons/icon-192.png',

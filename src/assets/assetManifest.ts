@@ -70,7 +70,7 @@ export const ASSET_MANIFEST = {
     binder_page: { path: '/assets/binder/binder_page.webp', enabled: true },
     binder_crest: { path: '/assets/binder/binder_crest.webp', enabled: true },
 
-    // Set 01: First Pour — Standard Card Art (001–030) — 30 assets
+    // Unified Initial Set — Standard Card Art (001–050, 44 plates)
     card_art_001: { path: '/assets/cards/art/card_001_pip.webp', enabled: true },
     card_art_002: { path: '/assets/cards/art/card_002_maren.webp', enabled: true },
     card_art_003: { path: '/assets/cards/art/card_003_toby.webp', enabled: true },
@@ -101,8 +101,22 @@ export const ASSET_MANIFEST = {
     card_art_028: { path: '/assets/cards/art/card_028_aurelia.webp', enabled: true },
     card_art_029: { path: '/assets/cards/art/card_029_calder.webp', enabled: true },
     card_art_030: { path: '/assets/cards/art/card_030_solenne_and_kestrel.webp', enabled: true },
+    card_art_031: { path: '/assets/cards/art/card_031_vessil_salt_glass_broker.webp', enabled: true },
+    card_art_033: { path: '/assets/cards/art/card_033_kethra_kilnspire_factor.webp', enabled: true },
+    card_art_034: { path: '/assets/cards/art/card_034_sable_wing_yaro.webp', enabled: true },
+    card_art_036: { path: '/assets/cards/art/card_036_saltflat_tidebeast.webp', enabled: true },
+    card_art_037: { path: '/assets/cards/art/card_037_gorge_driftkin.webp', enabled: true },
+    card_art_038: { path: '/assets/cards/art/card_038_lanternjaw_mistlure.webp', enabled: true },
+    card_art_040: { path: '/assets/cards/art/card_040_glasskiln_emberbound.webp', enabled: true },
+    card_art_041: { path: '/assets/cards/art/card_041_chimney_ashsprites.webp', enabled: true },
+    card_art_042: { path: '/assets/cards/art/card_042_the_pale_cartographer.webp', enabled: true },
+    card_art_044: { path: '/assets/cards/art/card_044_hearthroot_warden.webp', enabled: true },
+    card_art_045: { path: '/assets/cards/art/card_045_kilnspire_smelter_terrace.webp', enabled: true },
+    card_art_046: { path: '/assets/cards/art/card_046_salt_rim_drift_market.webp', enabled: true },
+    card_art_047: { path: '/assets/cards/art/card_047_salt_the_ember_core.webp', enabled: true },
+    card_art_048: { path: '/assets/cards/art/card_048_counterfeit_wax_and_mistlure.webp', enabled: true },
 
-    // Set 01: First Pour — Alt-Art Plates (002, 004, 013, 017, 022–030) — 13 assets
+    // Unified Initial Set — Living Ink / Alt-Art Plates (25 plates)
     card_alt_002: { path: '/assets/cards/alt_art/card_002_maren_alt.webp', enabled: true },
     card_alt_004: { path: '/assets/cards/alt_art/card_004_bramble_alt.webp', enabled: true },
     card_alt_013: { path: '/assets/cards/alt_art/card_013_halima_alt.webp', enabled: true },
@@ -116,6 +130,18 @@ export const ASSET_MANIFEST = {
     card_alt_028: { path: '/assets/cards/alt_art/card_028_aurelia_alt.webp', enabled: true },
     card_alt_029: { path: '/assets/cards/alt_art/card_029_calder_alt.webp', enabled: true },
     card_alt_030: { path: '/assets/cards/alt_art/card_030_solenne_and_kestrel_alt.webp', enabled: true },
+    card_alt_032: { path: '/assets/cards/alt_art/card_032_orrin_of_the_ash_boughs_alt.webp', enabled: true },
+    card_alt_033: { path: '/assets/cards/alt_art/card_033_kethra_kilnspire_factor_alt.webp', enabled: true },
+    card_alt_034: { path: '/assets/cards/alt_art/card_034_sable_wing_yaro_alt.webp', enabled: true },
+    card_alt_035: { path: '/assets/cards/alt_art/card_035_nimu_moth_singer_alt.webp', enabled: true },
+    card_alt_039: { path: '/assets/cards/alt_art/card_039_unbound_inkwrought_alt.webp', enabled: true },
+    card_alt_040: { path: '/assets/cards/alt_art/card_040_glasskiln_emberbound_alt.webp', enabled: true },
+    card_alt_042: { path: '/assets/cards/alt_art/card_042_the_pale_cartographer_alt.webp', enabled: true },
+    card_alt_043: { path: '/assets/cards/alt_art/card_043_vaelor_frost_bell_remnant_alt.webp', enabled: true },
+    card_alt_044: { path: '/assets/cards/alt_art/card_044_hearthroot_warden_alt.webp', enabled: true },
+    card_alt_046: { path: '/assets/cards/alt_art/card_046_salt_rim_drift_market_alt.webp', enabled: true },
+    card_alt_049: { path: '/assets/cards/alt_art/card_049_brass_chronicle_of_kilnspire_alt.webp', enabled: true },
+    card_alt_050: { path: '/assets/cards/alt_art/card_050_flare_of_the_molten_ledger_alt.webp', enabled: true },
   } satisfies Record<string, ManifestEntry>,
 
   audioOverrides: {

@@ -52,7 +52,11 @@ export type GuildCircle =
   | 'Scribe'
   | 'Herbalist'
   | 'Artificer'
-  | 'Wayfarer';
+  | 'Wayfarer'
+  | 'Kilnspire'
+  | 'Freebooter'
+  | 'Wild'
+  | 'Subterfuge';
 
 export const GUILD_CIRCLES: GuildCircle[] = [
   'Hearth',
@@ -61,6 +65,10 @@ export const GUILD_CIRCLES: GuildCircle[] = [
   'Herbalist',
   'Artificer',
   'Wayfarer',
+  'Kilnspire',
+  'Freebooter',
+  'Wild',
+  'Subterfuge',
 ];
 
 export function getCardGuildCircle(card: CardDefinition): GuildCircle {
