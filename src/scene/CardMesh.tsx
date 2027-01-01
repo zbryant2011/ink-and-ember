@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { soundEngine } from '../audio/soundEngine';
-import { getCardEscalationTier, type PackCardInstance } from '../data/types';
+import { getCardEscalationTier, isSpecialtyPull, type PackCardInstance } from '../data/types';
 import {
   getCardBackTexture,
   getCardFrontTexture,
@@ -10,7 +10,7 @@ import {
 } from '../render/cardCanvasRenderer';
 import { createGildedFoilMaterial } from '../shaders/GildedFoilShader';
 import { usePackStore } from '../state/packStore';
-import { addCameraTrauma, runtimeRefs } from '../state/runtimeRefs';
+import { addCameraTrauma, runtimeRefs, triggerHaptic } from '../state/runtimeRefs';
 import { ESCALATION_PROFILES } from '../state/tuningConfig';
 import {
   CARD_DIMS,
@@ -18,7 +18,63 @@ import {
   getSharedRoundedCardGeometries,
   getSpreadSlotTransform,
 } from './layout';
-import { emitDustRing, emitEmberSparks, emitGildedRays, emitPeekSpark } from './ParticleLayer';
+import {
+  emitDustRing,
+  emitEmberSparks,
+  emitGildedRays,
+  emitPeekSpark,
+  emitShockwaveRing,
+} from './ParticleLayer';
+
+let cachedAuraHaloTex: THREE.CanvasTexture | null = null;
+
+function getCardAuraHaloTexture(): THREE.CanvasTexture {
+  if (cachedAuraHaloTex) return cachedAuraHaloTex;
+  const w = 256;
+  const h = 340;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, w, h);
+
+  // Soft outer-perimeter rounded halo (transparent center so card art stays crisp)
+  const layers = [
+    { pad: 42, alpha: 0.22, blur: 24 },
+    { pad: 34, alpha: 0.36, blur: 16 },
+    { pad: 28, alpha: 0.55, blur: 8 },
+  ];
+  layers.forEach((layer) => {
+    ctx.save();
+    ctx.strokeStyle = `rgba(255,255,255,${layer.alpha})`;
+    ctx.lineWidth = layer.blur;
+    ctx.shadowColor = 'rgba(255,255,255,0.9)';
+    ctx.shadowBlur = layer.blur;
+    const x = layer.pad;
+    const y = layer.pad;
+    const rw = w - layer.pad * 2;
+    const rh = h - layer.pad * 2;
+    const r = 22;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + rw - r, y);
+    ctx.quadraticCurveTo(x + rw, y, x + rw, y + r);
+    ctx.lineTo(x + rw, y + rh - r);
+    ctx.quadraticCurveTo(x + rw, y + rh, x + rw - r, y + rh);
+    ctx.lineTo(x + r, y + rh);
+    ctx.quadraticCurveTo(x, y + rh, x, y + rh - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cachedAuraHaloTex = tex;
+  return tex;
+}
 
 interface CardMeshProps {
   instance: PackCardInstance;
@@ -29,6 +85,8 @@ interface CardMeshProps {
 
 const COMMIT_PEEK_RAD = THREE.MathUtils.degToRad(28);
 const MAX_PEEK_RAD = THREE.MathUtils.degToRad(68);
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const ROT_Y_MINUS_PI = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, -Math.PI);
 
 export function CardMesh({
   instance,
@@ -42,15 +100,24 @@ export function CardMesh({
   const landedCardIds = usePackStore((s) => s.landedCardIds);
   const doubleHitRevealed = usePackStore((s) => s.doubleHitRevealed);
   const inspectedCardId = usePackStore((s) => s.inspectedCardId);
+  const showcasedCardId = usePackStore((s) => s.showcasedCardId);
+  const dismissedShowcaseCardIds = usePackStore((s) => s.dismissedShowcaseCardIds);
   const commitCardFlip = usePackStore((s) => s.commitCardFlip);
+  const enterCardShowcase = usePackStore((s) => s.enterCardShowcase);
+  const placeShowcasedCard = usePackStore((s) => s.placeShowcasedCard);
   const markCardLanded = usePackStore((s) => s.markCardLanded);
   const setInspectedCard = usePackStore((s) => s.setInspectedCard);
 
+  const isSpecialty = useMemo(() => isSpecialtyPull(instance), [instance]);
   const isRevealed = revealedCardIds.includes(instance.instanceId);
   const isLanded = landedCardIds.includes(instance.instanceId);
+  const isShowcased =
+    phase === 'CARDS_REVEALING' && !sweepOut && showcasedCardId === instance.instanceId;
+  const isDismissedFromShowcase = dismissedShowcaseCardIds.includes(instance.instanceId);
   const isTopUnrevealed =
     phase === 'CARDS_REVEALING' &&
     !sweepOut &&
+    showcasedCardId === null &&
     revealedCardIds.length === instance.slotIndex;
   const isInspected = phase === 'PACK_SUMMARY' && inspectedCardId === instance.instanceId;
 
@@ -58,6 +125,7 @@ export function CardMesh({
   const profile = ESCALATION_PROFILES[tier];
 
   const geos = useMemo(() => getSharedRoundedCardGeometries(), []);
+  const auraTex = useMemo(() => getCardAuraHaloTexture(), []);
   const frontTex = useMemo(() => getCardFrontTexture(instance), [instance]);
   const foilMask = useMemo(
     () => getFoilMaskTexture(instance.frameTreatment),
@@ -98,19 +166,23 @@ export function CardMesh({
   }, [frontMat, backMat, edgeMat]);
 
   const groupRef = useRef<THREE.Group>(null);
+  const auraMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const [hovered, setHovered] = useState(false);
 
   const stackPose = useMemo(
     () => getCardStackSlotTransform(instance.slotIndex, totalCards),
     [instance.slotIndex, totalCards],
   );
-  const showFourHero = doubleHitRevealed || instance.slotRole === 'double_hit';
+  const showFourHero = sweepOut
+    ? totalCards > 7
+    : doubleHitRevealed || revealedCardIds.length >= 8 || instance.spreadIndex >= 7;
   const spreadPose = useMemo(
     () => getSpreadSlotTransform(instance.spreadIndex, showFourHero),
     [instance.spreadIndex, showFourHero],
   );
 
   const animRef = useRef({
+    pressing: false,
     peeking: false,
     peekAngle: 0,
     peekVel: 0,
@@ -122,6 +194,15 @@ export function CardMesh({
     flipCompleted: false,
     flipStartPos: new THREE.Vector3(...stackPose.pos),
     flipStartRot: new THREE.Vector3(...stackPose.rot),
+    startQuat: new THREE.Quaternion(),
+    unflippedStartQuat: new THREE.Quaternion(),
+    showcaseEntered: false,
+    showcaseBounceT: 1,
+    placingActive: false,
+    placingT: 0,
+    placeStartPos: new THREE.Vector3(),
+    placeStartQuat: new THREE.Quaternion(),
+    placeStartScale: 1.38,
     impactT: 0,
     impactActive: false,
     sweepElapsed: 0,
@@ -132,9 +213,13 @@ export function CardMesh({
   });
 
   const tmpVec = useMemo(() => new THREE.Vector3(), []);
+  const tmpTargetPos = useMemo(() => new THREE.Vector3(), []);
   const tmpCamDir = useMemo(() => new THREE.Vector3(), []);
   const tmpCamRight = useMemo(() => new THREE.Vector3(), []);
+  const tmpCamUp = useMemo(() => new THREE.Vector3(), []);
   const tmpQuat = useMemo(() => new THREE.Quaternion(), []);
+  const tmpEndQuat = useMemo(() => new THREE.Quaternion(), []);
+  const tmpSpinQuat = useMemo(() => new THREE.Quaternion(), []);
   const tmpTiltQuat = useMemo(() => new THREE.Quaternion(), []);
   const tmpEuler = useMemo(() => new THREE.Euler(0, 0, 0, 'XYZ'), []);
 
@@ -174,11 +259,59 @@ export function CardMesh({
       animRef.current.flipStartPos.set(...stackPose.pos);
       animRef.current.flipStartRot.set(...stackPose.rot);
     }
+    tmpEuler.set(
+      animRef.current.flipStartRot.x,
+      animRef.current.flipStartRot.y,
+      animRef.current.flipStartRot.z,
+      'XYZ',
+    );
+    animRef.current.startQuat.setFromEuler(tmpEuler);
+    animRef.current.unflippedStartQuat.copy(animRef.current.startQuat).multiply(ROT_Y_MINUS_PI);
     animRef.current.flipT = 0;
     animRef.current.flipActive = true;
     animRef.current.peeking = false;
-    soundEngine.playCardFlipLaunch(tier);
-  }, [isRevealed, sweepOut, instance.instanceId, stackPose, tier]);
+    animRef.current.pressing = false;
+
+    const { tuning } = usePackStore.getState();
+    const flipSec = (profile.flipDurationMs / 1000) / Math.max(0.35, tuning.flipSpeedScale);
+    const hangSec = (profile.apexHangMs / 1000) * Math.max(0, tuning.apexHangScale);
+    const totalSec = Math.max(0.18, flipSec + hangSec);
+    soundEngine.playCardFlipLaunch(tier, {
+      comboIndex: instance.slotIndex,
+      flipDurationSec: totalSec,
+      pan: -0.34,
+    });
+  }, [isRevealed, sweepOut, instance.instanceId, instance.slotIndex, stackPose, tier, profile, tmpEuler]);
+
+  // Begin weighted placement arc down onto the tabletop once user dismisses hero showcase
+  useEffect(() => {
+    const st = animRef.current;
+    if (
+      sweepOut ||
+      !isSpecialty ||
+      !st.showcaseEntered ||
+      !isDismissedFromShowcase ||
+      isLanded ||
+      st.placingActive
+    ) {
+      return;
+    }
+    const grp = groupRef.current;
+    if (grp) {
+      st.placeStartPos.copy(grp.position);
+      st.placeStartQuat.copy(grp.quaternion);
+      st.placeStartScale = grp.scale.x;
+    } else {
+      st.placeStartPos.set(0, 5, 2);
+      st.placeStartQuat.copy(camera.quaternion);
+      st.placeStartScale = 1.38;
+    }
+    st.placingActive = true;
+    st.placingT = 0;
+    st.hoverTiltX = 0;
+    st.hoverTiltY = 0;
+    soundEngine.playCardSlide();
+  }, [sweepOut, isSpecialty, isDismissedFromShowcase, isLanded, camera.quaternion]);
 
   // Stop escalation audio cleanly if no longer top unrevealed or unmounting
   useEffect(() => {
@@ -197,15 +330,15 @@ export function CardMesh({
   useEffect(() => {
     animRef.current.hoverTiltX = 0;
     animRef.current.hoverTiltY = 0;
-  }, [isInspected]);
+  }, [isInspected, isShowcased]);
 
   useEffect(() => {
-    if (hovered && (isTopUnrevealed || (phase === 'PACK_SUMMARY' && isLanded))) {
+    if (hovered && (isTopUnrevealed || isShowcased || (phase === 'PACK_SUMMARY' && isLanded))) {
       document.body.style.cursor = animRef.current.peeking ? 'grabbing' : 'pointer';
     } else if (hovered) {
       document.body.style.cursor = '';
     }
-  }, [hovered, isTopUnrevealed, phase, isLanded]);
+  }, [hovered, isTopUnrevealed, isShowcased, phase, isLanded]);
 
   useFrame(({ clock }, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -231,6 +364,7 @@ export function CardMesh({
         const opacity = Math.max(0, 1 - localT * 1.15);
         frontMat.uniforms.uOpacity.value = opacity;
         backMat.uniforms.uOpacity.value = opacity;
+        if (auraMatRef.current) auraMatRef.current.opacity = 0;
       }
       return;
     }
@@ -260,6 +394,7 @@ export function CardMesh({
       let targetRotY = stackPose.rot[1];
       let targetRotZ = stackPose.rot[2] + pointerLeanZ;
       let glow = 0;
+      let auraTarget = 0;
 
       if (isTopUnrevealed) {
         if (st.peeking) {
@@ -275,7 +410,19 @@ export function CardMesh({
           if (tier !== 'common') {
             soundEngine.setHoldEscalation(tier, esc);
             st.escalationActive = true;
-            if (tNow - st.lastSparkTime > (tier === 'mythic_bonus' ? 0.055 : 0.11)) {
+            auraTarget = (tier === 'mythic_bonus' ? 0.85 : tier === 'rare' ? 0.62 : 0.35) * (0.35 + 0.65 * esc);
+            if (tier === 'rare' || tier === 'mythic_bonus') {
+              const tremble = (tier === 'mythic_bonus' ? 0.016 : 0.009) * (0.4 + 0.6 * esc);
+              targetPos.x += Math.sin(tNow * 58) * tremble;
+              targetPos.y += Math.cos(tNow * 67) * tremble * 0.7;
+              runtimeRefs.revealLightPos = [grp.position.x, grp.position.y + 0.5, grp.position.z];
+              runtimeRefs.revealLightColor = profile.glowColor;
+              runtimeRefs.revealLightIntensity = Math.max(
+                runtimeRefs.revealLightIntensity,
+                (tier === 'mythic_bonus' ? 10 : 5) * esc,
+              );
+            }
+            if (tNow - st.lastSparkTime > (tier === 'mythic_bonus' ? 0.05 : 0.1)) {
               st.lastSparkTime = tNow;
               emitPeekSpark(grp.position.x, grp.position.y + 0.12, grp.position.z, profile.glowColor);
             }
@@ -284,6 +431,9 @@ export function CardMesh({
           // Decay back to held deck gently when released < 28deg
           st.peekAngle = THREE.MathUtils.lerp(st.peekAngle, 0, 1 - Math.exp(-dt * 12));
           st.peekPitch = THREE.MathUtils.lerp(st.peekPitch, 0, 1 - Math.exp(-dt * 12));
+          if (st.pressing) {
+            targetPos.y -= 0.055;
+          }
           if (hovered) {
             // Subtle thumb slide forward/right ready to deal
             targetPos.y += 0.11;
@@ -293,6 +443,17 @@ export function CardMesh({
             if (tier !== 'common') {
               soundEngine.setHoldEscalation(tier, 0.22);
               st.escalationActive = true;
+              auraTarget = tier === 'mythic_bonus' ? 0.42 : tier === 'rare' ? 0.28 : 0.16;
+              if (tier === 'rare' || tier === 'mythic_bonus') {
+                const tremble = tier === 'mythic_bonus' ? 0.006 : 0.003;
+                targetPos.x += Math.sin(tNow * 52) * tremble;
+                runtimeRefs.revealLightPos = [grp.position.x, grp.position.y + 0.45, grp.position.z];
+                runtimeRefs.revealLightColor = profile.glowColor;
+                runtimeRefs.revealLightIntensity = Math.max(
+                  runtimeRefs.revealLightIntensity,
+                  tier === 'mythic_bonus' ? 4.2 : 2.5,
+                );
+              }
             }
           } else {
             glow = 0;
@@ -304,7 +465,7 @@ export function CardMesh({
         }
       }
 
-      const damp = 1 - Math.exp(-dt * (st.peeking ? 22 : 13));
+      const damp = 1 - Math.exp(-dt * (st.peeking ? 22 : st.pressing ? 26 : 13));
       grp.position.lerp(targetPos, damp);
       grp.rotation.x = THREE.MathUtils.lerp(grp.rotation.x, targetRotX, damp);
       grp.rotation.y = THREE.MathUtils.lerp(grp.rotation.y, targetRotY, damp);
@@ -316,16 +477,141 @@ export function CardMesh({
         1 - Math.exp(-dt * 10),
       );
       frontMat.uniforms.uGlowIntensity.value = backMat.uniforms.uGlowIntensity.value;
+      if (auraMatRef.current) {
+        auraMatRef.current.opacity = THREE.MathUtils.lerp(
+          auraMatRef.current.opacity,
+          auraTarget,
+          1 - Math.exp(-dt * 11),
+        );
+      }
       return;
     }
 
-    // 2. Parabolic dealing flip arc from hovering left-hand pose -> apex hang -> kerplunk impact
+    // 2. Parabolic flip arc (direct to spread for plain C/U, or Hero Hover Showcase for Rare & specialty pulls)
+    const fireRevealImpactPayoff = (
+      fxPos: [number, number, number],
+      ringPos: [number, number, number],
+      pan: number,
+    ) => {
+      if (st.escalationActive) {
+        st.escalationActive = false;
+        soundEngine.stopHoldEscalation();
+      }
+      soundEngine.playCardKerplunk(tier, {
+        pan,
+        isFoil: instance.isGildedFoil,
+        isDoubleHit: instance.slotRole === 'double_hit',
+        comboIndex: instance.slotIndex,
+      });
+      addCameraTrauma(profile.trauma, tuning.shakeIntensity);
+
+      if (tier === 'uncommon') {
+        triggerHaptic(12);
+        runtimeRefs.cameraPunch = Math.max(runtimeRefs.cameraPunch, 0.12);
+        runtimeRefs.revealLightPos = [fxPos[0], fxPos[1] + 0.4, fxPos[2]];
+        runtimeRefs.revealLightColor = profile.glowColor;
+        runtimeRefs.revealLightIntensity = Math.max(runtimeRefs.revealLightIntensity, 7);
+        emitDustRing(ringPos[0], 0.04, ringPos[2], 12, 0.92, '#A7D8D0');
+        emitEmberSparks(fxPos[0], fxPos[1] + 0.1, fxPos[2], 12, '#9AD8D0', 0.72);
+        emitShockwaveRing(ringPos[0], 0.04, ringPos[2], '#7CE0D3', 1.85, 0.45);
+      } else if (tier === 'rare') {
+        triggerHaptic(28);
+        runtimeRefs.cameraPunch = Math.max(runtimeRefs.cameraPunch, 0.36);
+        runtimeRefs.revealLightPos = [fxPos[0], fxPos[1] + 0.4, fxPos[2]];
+        runtimeRefs.revealLightColor = profile.glowColor;
+        runtimeRefs.revealLightIntensity = Math.max(runtimeRefs.revealLightIntensity, 16);
+        emitDustRing(ringPos[0], 0.04, ringPos[2], 16, 1.2, '#E9C470');
+        emitEmberSparks(fxPos[0], fxPos[1] + 0.12, fxPos[2], 28, '#F5C451', 1.0);
+        emitGildedRays(ringPos[0], 0.05, ringPos[2], '#F5C451', 6);
+        emitShockwaveRing(ringPos[0], 0.04, ringPos[2], '#F5C451', 2.75, 0.58);
+      } else if (tier === 'mythic_bonus') {
+        triggerHaptic([35, 30, 60]);
+        runtimeRefs.cameraPunch = Math.max(runtimeRefs.cameraPunch, 0.72);
+        runtimeRefs.revealLightPos = [fxPos[0], fxPos[1] + 0.4, fxPos[2]];
+        runtimeRefs.revealLightColor = profile.glowColor;
+        runtimeRefs.revealLightIntensity = Math.max(runtimeRefs.revealLightIntensity, 25);
+        emitDustRing(ringPos[0], 0.04, ringPos[2], 22, 1.5, '#F4A65E');
+        emitEmberSparks(fxPos[0], fxPos[1] + 0.15, fxPos[2], 48, '#FF8D3A', 1.28);
+        emitGildedRays(ringPos[0], 0.05, ringPos[2], '#FF8D3A', 14);
+        emitShockwaveRing(ringPos[0], 0.04, ringPos[2], '#FFD27A', 2.8, 0.5);
+        emitShockwaveRing(ringPos[0], 0.05, ringPos[2], '#FF7D2E', 3.9, 0.76);
+      } else {
+        emitDustRing(ringPos[0], 0.04, ringPos[2], 8, 0.72, '#C8B89A');
+      }
+    };
+
     if (st.flipActive) {
       const flipSec = (profile.flipDurationMs / 1000) / Math.max(0.35, tuning.flipSpeedScale);
       const hangSec = (profile.apexHangMs / 1000) * Math.max(0, tuning.apexHangScale);
       const totalSec = Math.max(0.18, flipSec + hangSec);
 
       st.flipT = Math.min(1, st.flipT + dt / totalSec);
+
+      // Stage A (Rare & Specialty): Smooth quaternion flip directly to Hero Hover Pose in front of camera
+      if (isSpecialty) {
+        tmpCamDir.set(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+        tmpCamUp.set(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
+        tmpTargetPos
+          .copy(camera.position)
+          .addScaledVector(tmpCamDir, 4.85)
+          .addScaledVector(tmpCamUp, -0.08);
+
+        const u = 1 - Math.pow(1 - st.flipT, 2.4);
+        const spinU = Math.min(1, Math.pow(Math.max(0, st.flipT) / 0.56, 0.72));
+        const arcBoost = Math.sin(st.flipT * Math.PI);
+
+        grp.position.lerpVectors(st.flipStartPos, tmpTargetPos, u);
+        grp.position.y += arcBoost * 0.45;
+
+        tmpQuat.slerpQuaternions(st.unflippedStartQuat, camera.quaternion, u);
+        tmpSpinQuat.setFromAxisAngle(Y_AXIS, Math.PI * (1 - spinU));
+        tmpQuat.multiply(tmpSpinQuat);
+        grp.quaternion.copy(tmpQuat);
+
+        grp.scale.setScalar(THREE.MathUtils.lerp(1.0, 1.38, u) + arcBoost * 0.14);
+
+        frontMat.uniforms.uGlowIntensity.value = profile.maxGlow * Math.max(0.45, arcBoost);
+        backMat.uniforms.uGlowIntensity.value = profile.maxGlow * arcBoost;
+        frontMat.uniforms.uTilt.value.set(Math.sin(u * Math.PI) * 0.85, arcBoost * 0.55);
+        if (auraMatRef.current) {
+          auraMatRef.current.opacity = Math.min(0.92, (tier === 'mythic_bonus' ? 0.9 : 0.72) * Math.max(0.4, arcBoost));
+        }
+
+        if (tier === 'rare' || tier === 'mythic_bonus') {
+          runtimeRefs.revealLightPos = [grp.position.x, grp.position.y + 0.5, grp.position.z];
+          runtimeRefs.revealLightColor = profile.glowColor;
+          runtimeRefs.revealLightIntensity = Math.max(
+            runtimeRefs.revealLightIntensity,
+            tier === 'mythic_bonus' ? 14 : 8,
+          );
+          runtimeRefs.ambientDimTarget = Math.max(
+            runtimeRefs.ambientDimTarget,
+            tier === 'mythic_bonus' ? 0.34 : 0.2,
+          );
+          if (tNow - st.lastSparkTime > (tier === 'mythic_bonus' ? 0.045 : 0.085)) {
+            st.lastSparkTime = tNow;
+            emitPeekSpark(grp.position.x, grp.position.y, grp.position.z, profile.glowColor);
+          }
+        }
+
+        if (st.flipT >= 1) {
+          st.flipActive = false;
+          st.flipCompleted = true;
+          st.showcaseEntered = true;
+          st.showcaseBounceT = 0;
+          runtimeRefs.showcaseLockedUntilMs = performance.now() + 240;
+
+          fireRevealImpactPayoff(
+            [tmpTargetPos.x, tmpTargetPos.y, tmpTargetPos.z],
+            [0, 0.05, 0.2],
+            0,
+          );
+          enterCardShowcase(instance.instanceId);
+        }
+        return;
+      }
+
+      // Plain Common / Uncommon: Fast direct parabolic flip to pulled-order tabletop slot
       const splitApex = flipSec * 0.55;
       const elapsedSec = st.flipT * totalSec;
 
@@ -336,27 +622,25 @@ export function CardMesh({
         u = p * 0.5;
         arcLift = Math.sin(p * Math.PI * 0.5);
       } else if (elapsedSec < splitApex + hangSec) {
-        // Dramatic mid-air apex hang proportional to card rarity
         const h = (elapsedSec - splitApex) / Math.max(0.001, hangSec);
         u = 0.5 + h * 0.08;
-        arcLift = 1.0 + Math.sin(h * Math.PI) * 0.08;
+        arcLift = 1.0 + Math.sin(h * Math.PI) * 0.1;
       } else {
         const q = (elapsedSec - splitApex - hangSec) / Math.max(0.01, totalSec - splitApex - hangSec);
-        u = THREE.MathUtils.lerp(hangSec > 0 ? 0.58 : 0.5, 1.0, q * q);
+        u = THREE.MathUtils.lerp(hangSec > 0 ? 0.58 : 0.5, 1.0, q * q * q);
         arcLift = Math.max(0, Math.cos(q * Math.PI * 0.5));
       }
 
       const endPos = spreadPose.pos;
-      const peakHeight =
-        tier === 'common' ? 0.88 : tier === 'uncommon' ? 1.25 : tier === 'rare' ? 1.75 : 2.25;
+      const peakHeight = tier === 'common' ? 0.92 : 1.32;
 
       grp.position.set(
         THREE.MathUtils.lerp(st.flipStartPos.x, endPos[0], u),
         THREE.MathUtils.lerp(st.flipStartPos.y, endPos[1], u) + arcLift * peakHeight,
-        THREE.MathUtils.lerp(st.flipStartPos.z, endPos[2], u) + arcLift * 0.28,
+        THREE.MathUtils.lerp(st.flipStartPos.z, endPos[2], u) + arcLift * 0.34,
       );
 
-      const spinU = Math.min(1, u * 1.08);
+      const spinU = Math.min(1, Math.pow(Math.max(0, u) / 0.52, 0.72));
       grp.rotation.set(
         THREE.MathUtils.lerp(st.flipStartRot.x, spreadPose.rot[0], spinU),
         THREE.MathUtils.lerp(st.flipStartRot.y, 0, spinU),
@@ -368,7 +652,11 @@ export function CardMesh({
 
       frontMat.uniforms.uGlowIntensity.value = profile.maxGlow * arcLift;
       backMat.uniforms.uGlowIntensity.value = profile.maxGlow * arcLift;
-      frontMat.uniforms.uTilt.value.set(Math.sin(u * Math.PI) * 0.85, arcLift * 0.65);
+      frontMat.uniforms.uTilt.value.set(Math.sin(u * Math.PI) * 0.9, arcLift * 0.7);
+      if (auraMatRef.current) {
+        auraMatRef.current.opacity =
+          tier === 'common' ? 0.1 * arcLift : Math.min(0.6, 0.45 * arcLift);
+      }
 
       if (st.flipT >= 1) {
         st.flipActive = false;
@@ -376,29 +664,101 @@ export function CardMesh({
         st.impactActive = true;
         st.impactT = 0;
 
-        if (st.escalationActive) {
-          st.escalationActive = false;
-          soundEngine.stopHoldEscalation();
+        const pan = THREE.MathUtils.clamp(endPos[0] / 4.2, -0.6, 0.6);
+        fireRevealImpactPayoff(endPos, endPos, pan);
+        markCardLanded(instance.instanceId);
+      }
+      return;
+    }
+
+    // Stage B: Hero Hover Showcase floating upright in front of the camera for appreciation
+    if (isShowcased) {
+      tmpCamDir.set(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+      tmpCamUp.set(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
+      const breathY = Math.sin(tNow * 2.2) * 0.035;
+      tmpTargetPos
+        .copy(camera.position)
+        .addScaledVector(tmpCamDir, 4.85)
+        .addScaledVector(tmpCamUp, -0.08 + breathY);
+
+      const showDamp = 1 - Math.exp(-dt * 12);
+      grp.position.lerp(tmpTargetPos, showDamp);
+
+      tmpQuat.copy(camera.quaternion);
+      tmpEuler.set(st.hoverTiltX * 0.34, st.hoverTiltY * 0.34, 0, 'XYZ');
+      tmpTiltQuat.setFromEuler(tmpEuler);
+      tmpQuat.multiply(tmpTiltQuat);
+      grp.quaternion.slerp(tmpQuat, showDamp);
+
+      let bounce = 0;
+      if (st.showcaseBounceT < 1) {
+        st.showcaseBounceT = Math.min(1, st.showcaseBounceT + dt / 0.28);
+        bounce = Math.sin(st.showcaseBounceT * Math.PI * 2.5) * 0.08 * (1 - st.showcaseBounceT);
+      }
+      const targetScale = 1.38 * (1 + bounce);
+      grp.scale.setScalar(THREE.MathUtils.lerp(grp.scale.x, targetScale, showDamp));
+
+      frontMat.uniforms.uTilt.value.set(
+        st.hoverTiltY * 1.15 + Math.sin(tNow * 1.1) * 0.14,
+        st.hoverTiltX * 1.15 + Math.cos(tNow * 0.9) * 0.08,
+      );
+      frontMat.uniforms.uGlowIntensity.value = THREE.MathUtils.lerp(
+        frontMat.uniforms.uGlowIntensity.value,
+        instance.isGildedFoil || tier === 'mythic_bonus' ? 0.56 : 0.34,
+        showDamp,
+      );
+      if (auraMatRef.current) {
+        auraMatRef.current.opacity = THREE.MathUtils.lerp(
+          auraMatRef.current.opacity,
+          tier === 'mythic_bonus' ? 0.58 : 0.42,
+          showDamp,
+        );
+      }
+
+      if (tier === 'rare' || tier === 'mythic_bonus') {
+        runtimeRefs.revealLightPos = [grp.position.x, grp.position.y + 0.45, grp.position.z];
+        runtimeRefs.revealLightColor = profile.glowColor;
+        runtimeRefs.revealLightIntensity = Math.max(
+          runtimeRefs.revealLightIntensity,
+          tier === 'mythic_bonus' ? 8.5 : 5.2,
+        );
+        runtimeRefs.ambientDimTarget = Math.max(
+          runtimeRefs.ambientDimTarget,
+          tier === 'mythic_bonus' ? 0.32 : 0.22,
+        );
+      }
+      if ((tier === 'mythic_bonus' || instance.isGildedFoil) && tNow - st.lastSparkTime > 0.11) {
+        st.lastSparkTime = tNow;
+        emitPeekSpark(grp.position.x, grp.position.y, grp.position.z, profile.glowColor);
+      }
+      return;
+    }
+
+    // Stage C: Weighted placement arc gliding down from Hero Hover onto the tabletop spread slot
+    if (st.placingActive) {
+      st.placingT = Math.min(1, st.placingT + dt / 0.3);
+      const ease = st.placingT * st.placingT;
+      tmpTargetPos.set(...spreadPose.pos);
+      grp.position.lerpVectors(st.placeStartPos, tmpTargetPos, ease);
+      grp.position.y += Math.sin(st.placingT * Math.PI) * 0.35;
+
+      tmpEuler.set(spreadPose.rot[0], spreadPose.rot[1], spreadPose.rot[2], 'XYZ');
+      tmpEndQuat.setFromEuler(tmpEuler);
+      grp.quaternion.slerpQuaternions(st.placeStartQuat, tmpEndQuat, ease);
+      grp.scale.setScalar(THREE.MathUtils.lerp(st.placeStartScale, spreadPose.scale, ease));
+
+      if (st.placingT >= 1) {
+        st.placingActive = false;
+        st.impactActive = true;
+        st.impactT = 0;
+
+        const pan = THREE.MathUtils.clamp(spreadPose.pos[0] / 4.2, -0.6, 0.6);
+        soundEngine.playCardPlace(tier, { pan });
+        addCameraTrauma(tier === 'mythic_bonus' ? 0.24 : 0.16, tuning.shakeIntensity);
+        emitDustRing(spreadPose.pos[0], 0.04, spreadPose.pos[2], 12, 0.95, '#C8B89A');
+        if (tier === 'mythic_bonus' || instance.isGildedFoil) {
+          emitEmberSparks(spreadPose.pos[0], 0.1, spreadPose.pos[2], 14, profile.glowColor, 0.72);
         }
-
-        // Kerplunk impact payoff scaled by rarity tier!
-        soundEngine.playCardKerplunk(tier);
-        addCameraTrauma(profile.trauma, tuning.shakeIntensity);
-
-        if (tier === 'common') {
-          emitDustRing(endPos[0], 0.04, endPos[2], 8, 0.72, '#C8B89A');
-        } else if (tier === 'uncommon') {
-          emitDustRing(endPos[0], 0.04, endPos[2], 12, 0.92, '#A7D8D0');
-          emitEmberSparks(endPos[0], 0.1, endPos[2], 10, '#9AD8D0', 0.68);
-        } else if (tier === 'rare') {
-          emitDustRing(endPos[0], 0.04, endPos[2], 16, 1.2, '#E9C470');
-          emitEmberSparks(endPos[0], 0.12, endPos[2], 22, '#F2BE54', 0.95);
-        } else {
-          emitDustRing(endPos[0], 0.04, endPos[2], 20, 1.48, '#F4A65E');
-          emitEmberSparks(endPos[0], 0.15, endPos[2], 38, '#F58E38', 1.22);
-          emitGildedRays(endPos[0], 0.05, endPos[2], '#F5BA5E', 12);
-        }
-
         markCardLanded(instance.instanceId);
       }
       return;
@@ -453,6 +813,13 @@ export function CardMesh({
         instance.isGildedFoil || tier === 'mythic_bonus' ? 0.38 : 0.1,
         inspectDamp,
       );
+      if (auraMatRef.current) {
+        auraMatRef.current.opacity = THREE.MathUtils.lerp(
+          auraMatRef.current.opacity,
+          instance.isGildedFoil || tier === 'mythic_bonus' ? 0.2 : 0,
+          inspectDamp,
+        );
+      }
     } else {
       const hoverLift = hovered && phase === 'PACK_SUMMARY' ? 0.14 : 0;
       const hoverScale = hovered && phase === 'PACK_SUMMARY' ? spreadPose.scale * 1.07 : spreadPose.scale;
@@ -476,7 +843,7 @@ export function CardMesh({
       );
       const ambientGlow =
         instance.slotRole === 'double_hit'
-          ? 0.24 + 0.12 * Math.sin(tNow * 3.1)
+          ? 0.26 + 0.12 * Math.sin(tNow * 3.1)
           : hovered && phase === 'PACK_SUMMARY'
             ? profile.hoverGlow * 0.55
             : 0;
@@ -485,11 +852,27 @@ export function CardMesh({
         ambientGlow,
         damp,
       );
+
+      // Gentle breathing aura halo beneath landed Rare / Mythic / Foil cards
+      const hasLandedAura =
+        tier === 'mythic_bonus' || tier === 'rare' || instance.isGildedFoil;
+      const auraBreath = hasLandedAura
+        ? (tier === 'mythic_bonus' ? 0.28 : 0.2) + 0.05 * Math.sin(tNow * 2.4 + instance.slotIndex)
+        : hovered && phase === 'PACK_SUMMARY' && tier === 'uncommon'
+          ? 0.16
+          : 0;
+      if (auraMatRef.current) {
+        auraMatRef.current.opacity = THREE.MathUtils.lerp(
+          auraMatRef.current.opacity,
+          auraBreath,
+          damp,
+        );
+      }
     }
   });
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
-    if (!isLanded || sweepOut) return;
+    if ((!isLanded && !isShowcased) || sweepOut) return;
     const localPt = e.point.clone();
     if (groupRef.current) {
       groupRef.current.worldToLocal(localPt);
@@ -515,6 +898,8 @@ export function CardMesh({
     if (isTopUnrevealed) {
       e.stopPropagation();
       soundEngine.unlock();
+      soundEngine.playCardPress(tier);
+      triggerHaptic(8);
 
       const startX = e.clientX;
       const startY = e.clientY;
@@ -524,6 +909,7 @@ export function CardMesh({
       let lastMs = startMs;
       let dragging = false;
       const st = animRef.current;
+      st.pressing = true;
       st.peekVel = 0;
       st.peakRecentVel = 0;
       st.lastVelUpdateMs = startMs;
@@ -536,6 +922,7 @@ export function CardMesh({
         if (!dragging && dist >= 8) {
           dragging = true;
           st.peeking = true;
+          st.pressing = false;
           document.body.style.cursor = 'grabbing';
         }
         if (dragging) {
@@ -572,6 +959,7 @@ export function CardMesh({
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onUp);
         document.body.style.cursor = '';
+        st.pressing = false;
 
         const now = performance.now();
         const dist = Math.hypot(up.clientX - startX, up.clientY - startY);
@@ -610,6 +998,13 @@ export function CardMesh({
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     if (sweepOut) return;
+    if (isShowcased) {
+      if (performance.now() < runtimeRefs.showcaseLockedUntilMs) return;
+      e.stopPropagation();
+      soundEngine.unlock();
+      placeShowcasedCard();
+      return;
+    }
     if (phase === 'PACK_SUMMARY' && isLanded) {
       if (performance.now() < runtimeRefs.suppressInspectClickUntilMs) return;
       e.stopPropagation();
@@ -627,7 +1022,7 @@ export function CardMesh({
     <group
       ref={groupRef}
       onPointerOver={(e) => {
-        if (isTopUnrevealed || (phase === 'PACK_SUMMARY' && isLanded)) {
+        if (isTopUnrevealed || isShowcased || (phase === 'PACK_SUMMARY' && isLanded)) {
           e.stopPropagation();
           setHovered(true);
         }
@@ -641,7 +1036,20 @@ export function CardMesh({
       onPointerDown={handlePointerDown}
       onClick={handleClick}
     >
-      <mesh geometry={geos.edgeGeo} material={edgeMat} castShadow={!isInspected} receiveShadow />
+      <mesh position={[0, 0, -CARD_DIMS.thickness * 0.5 - 0.004]} renderOrder={-1}>
+        <planeGeometry args={[CARD_DIMS.width * 1.42, CARD_DIMS.height * 1.38]} />
+        <meshBasicMaterial
+          ref={auraMatRef}
+          map={auraTex}
+          color={profile.glowColor}
+          transparent
+          opacity={0}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      <mesh geometry={geos.edgeGeo} material={edgeMat} castShadow={!isInspected && !isShowcased} receiveShadow />
       <mesh geometry={geos.frontGeo} material={frontMat} receiveShadow />
       <mesh geometry={geos.backGeo} material={backMat} receiveShadow />
     </group>

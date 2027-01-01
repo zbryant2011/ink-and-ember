@@ -43,63 +43,59 @@ describe('MOCK_SET integrity', () => {
 });
 
 describe('generatePack', () => {
-  it('generates randomized packs with 3C, 2U, 1R/M, 1 Bonus and preserved spreadIndex slots', () => {
+  it('generates randomized packs with 3C, 2U, 1R/M, 1 Bonus and pulled-order spreadIndex slots', () => {
     const rng = createSeededRng(42);
     for (let i = 0; i < 40; i++) {
       const pack = generatePack({ packId: `test-${i}`, rng });
       expect(pack.length === 7 || pack.length === 8).toBe(true);
 
-      // Verify sequential flip-order slotIndex values & unique spreadIndex slots
+      // Verify sequential flip-order slotIndex matches pulled-order spreadIndex
       pack.forEach((entry, idx) => {
         expect(entry.slotIndex).toBe(idx);
+        expect(entry.spreadIndex).toBe(idx);
       });
       const spreadSet = new Set(pack.map((c) => c.spreadIndex));
       expect(spreadSet.size).toBe(pack.length);
 
-      // 3 distinct Commons, standard, non-foil, spreadIndex 0..2
+      // 3 distinct Commons, standard, non-foil
       const commons = pack.filter((c) => c.slotRole === 'common');
       expect(commons).toHaveLength(3);
       commons.forEach((c) => {
         expect(c.card.rarity).toBe('common');
         expect(c.frameTreatment).toBe('standard');
         expect(c.isGildedFoil).toBe(false);
-        expect([0, 1, 2]).toContain(c.spreadIndex);
       });
       expect(new Set(commons.map((c) => c.card.id)).size).toBe(3);
 
-      // 2 distinct Uncommons, standard, non-foil, spreadIndex 3..4
+      // 2 distinct Uncommons, standard, non-foil
       const uncommons = pack.filter((c) => c.slotRole === 'uncommon');
       expect(uncommons).toHaveLength(2);
       uncommons.forEach((c) => {
         expect(c.card.rarity).toBe('uncommon');
         expect(c.frameTreatment).toBe('standard');
         expect(c.isGildedFoil).toBe(false);
-        expect([3, 4]).toContain(c.spreadIndex);
       });
       expect(new Set(uncommons.map((c) => c.card.id)).size).toBe(2);
 
-      // 1 Rare or Mythic, standard, non-foil, spreadIndex 5
+      // 1 Rare or Mythic, standard, non-foil
       const hero = pack.find((c) => c.slotRole === 'rare_or_mythic')!;
       expect(hero).toBeDefined();
       expect(['rare', 'mythic']).toContain(hero.card.rarity);
       expect(hero.frameTreatment).toBe('standard');
       expect(hero.isGildedFoil).toBe(false);
-      expect(hero.spreadIndex).toBe(5);
 
-      // 1 Guaranteed Bonus (Borderless, Showcase, or Gilded Foil), spreadIndex 6
+      // 1 Guaranteed Bonus (Borderless, Showcase, or Gilded Foil)
       const bonus = pack.find((c) => c.slotRole === 'bonus')!;
       expect(bonus).toBeDefined();
       expect(bonus.frameTreatment !== 'standard' || bonus.isGildedFoil).toBe(true);
-      expect(bonus.spreadIndex).toBe(6);
 
-      // Optional Double-Hit, spreadIndex 7
+      // Optional Double-Hit
       const doubleHit = pack.find((c) => c.slotRole === 'double_hit');
       if (pack.length === 8) {
         expect(doubleHit).toBeDefined();
         expect(['rare', 'mythic']).toContain(doubleHit!.card.rarity);
         expect(['borderless', 'showcase']).toContain(doubleHit!.frameTreatment);
         expect(doubleHit!.isGildedFoil).toBe(true);
-        expect(doubleHit!.spreadIndex).toBe(7);
         expect(getCardEscalationTier(doubleHit!)).toBe('mythic_bonus');
       } else {
         expect(doubleHit).toBeUndefined();

@@ -19,8 +19,9 @@ interface ParticleRecord {
 }
 
 const MAX_DUST = 90;
-const MAX_SPARKS = 140;
-const MAX_RAYS = 24;
+const MAX_SPARKS = 220;
+const MAX_RAYS = 36;
+const MAX_RINGS = 16;
 
 function makePool(count: number): ParticleRecord[] {
   return Array.from({ length: count }, () => ({
@@ -41,6 +42,7 @@ function makePool(count: number): ParticleRecord[] {
 const dustPool = makePool(MAX_DUST);
 const sparkPool = makePool(MAX_SPARKS);
 const rayPool = makePool(MAX_RAYS);
+const ringPool = makePool(MAX_RINGS);
 
 function allocFromPool(pool: ParticleRecord[]): ParticleRecord {
   let oldest = pool[0];
@@ -121,9 +123,32 @@ export function emitGildedRays(x: number, y: number, z: number, hex = '#F5B552',
   }
 }
 
+export function emitShockwaveRing(
+  x: number,
+  y: number,
+  z: number,
+  hex = '#F4C460',
+  maxScale = 2.6,
+  duration = 0.55,
+): void {
+  const p = allocFromPool(ringPool);
+  p.active = true;
+  p.life = 0;
+  p.maxLife = duration;
+  p.pos.set(x, y + 0.035, z);
+  p.vel.set(0, 0.02, 0);
+  p.scale0 = 0.45;
+  p.scale1 = maxScale;
+  p.rot = 0;
+  p.rotVel = 0;
+  p.color.set(hex);
+  p.gravity = 0;
+}
+
 export function emitTearBurst(x: number, y: number, z: number): void {
   emitDustRing(x, y, z, 14, 1.15, '#E4CFA6');
-  emitEmberSparks(x, y + 0.15, z, 22, '#F3C56B', 0.95);
+  emitEmberSparks(x, y + 0.15, z, 28, '#F3C56B', 1.05);
+  emitShockwaveRing(x, y, z, '#F6C869', 3.1, 0.6);
 }
 
 const vfxRedraws = new Set<() => void>();
@@ -207,14 +232,35 @@ function makeSoftDotTexture(kind: 'dust' | 'spark' | 'ray'): THREE.CanvasTexture
   return tex;
 }
 
+function makeShockwaveRingTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const g = ctx.createRadialGradient(128, 128, 52, 128, 128, 124);
+  g.addColorStop(0.0, 'rgba(255,248,210,0)');
+  g.addColorStop(0.42, 'rgba(255,242,190,0.0)');
+  g.addColorStop(0.68, 'rgba(255,232,160,0.92)');
+  g.addColorStop(0.84, 'rgba(255,180,82,0.55)');
+  g.addColorStop(1.0, 'rgba(255,140,40,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function ParticleLayer() {
   const dustRef = useRef<THREE.InstancedMesh>(null);
   const sparkRef = useRef<THREE.InstancedMesh>(null);
   const rayRef = useRef<THREE.InstancedMesh>(null);
+  const ringRef = useRef<THREE.InstancedMesh>(null);
 
   const dustTex = useMemo(() => makeSoftDotTexture('dust'), []);
   const sparkTex = useMemo(() => makeSoftDotTexture('spark'), []);
   const rayTex = useMemo(() => makeSoftDotTexture('ray'), []);
+  const ringTex = useMemo(() => makeShockwaveRingTexture(), []);
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const hiddenMat = useMemo(() => new THREE.Matrix4().makeScale(0, 0, 0), []);
@@ -226,8 +272,9 @@ export function ParticleLayer() {
       dustTex.dispose();
       sparkTex.dispose();
       rayTex.dispose();
+      ringTex.dispose();
     };
-  }, [dustTex, sparkTex, rayTex]);
+  }, [dustTex, sparkTex, rayTex, ringTex]);
 
   useFrame(({ camera }, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -329,6 +376,37 @@ export function ParticleLayer() {
       rayMesh.instanceMatrix.needsUpdate = true;
       if (rayMesh.instanceColor) rayMesh.instanceColor.needsUpdate = true;
     }
+
+    const ringMesh = ringRef.current;
+    if (ringMesh) {
+      for (let i = 0; i < MAX_RINGS; i++) {
+        const p = ringPool[i];
+        if (!p.active) {
+          ringMesh.setMatrixAt(i, hiddenMat);
+          continue;
+        }
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          p.active = false;
+          ringMesh.setMatrixAt(i, hiddenMat);
+          continue;
+        }
+        const t = p.life / p.maxLife;
+        const easeOut = 1 - Math.pow(1 - t, 3);
+        const s = THREE.MathUtils.lerp(p.scale0, p.scale1, easeOut);
+        p.pos.addScaledVector(p.vel, dt);
+        dummy.position.copy(p.pos);
+        dummy.rotation.set(-Math.PI / 2, 0, 0);
+        dummy.scale.set(s, s, 1);
+        dummy.updateMatrix();
+        ringMesh.setMatrixAt(i, dummy.matrix);
+        const alpha = Math.pow(1 - t, 1.35) * 0.92;
+        fadeColor.copy(p.color).multiplyScalar(alpha);
+        ringMesh.setColorAt(i, fadeColor);
+      }
+      ringMesh.instanceMatrix.needsUpdate = true;
+      if (ringMesh.instanceColor) ringMesh.instanceColor.needsUpdate = true;
+    }
   });
 
   return (
@@ -361,6 +439,17 @@ export function ParticleLayer() {
           map={rayTex}
           transparent
           opacity={0.75}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </instancedMesh>
+
+      <instancedMesh ref={ringRef} args={[undefined, undefined, MAX_RINGS]} frustumCulled={false}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial
+          map={ringTex}
+          transparent
+          opacity={0.9}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />

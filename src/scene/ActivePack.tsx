@@ -10,7 +10,7 @@ import {
 } from '../render/cardCanvasRenderer';
 import { createFoilWrapperMaterial } from '../shaders/FoilWrapperShader';
 import { usePackStore } from '../state/packStore';
-import { addCameraTrauma, runtimeRefs } from '../state/runtimeRefs';
+import { addCameraTrauma, runtimeRefs, triggerHaptic } from '../state/runtimeRefs';
 import {
   ACTIVE_PACK_TEAR_POSE,
   CARD_DIMS,
@@ -18,7 +18,7 @@ import {
   HELD_DECK_ROT,
   PACK_DIMS,
 } from './layout';
-import { emitDustRing, emitTearBurst } from './ParticleLayer';
+import { emitDustRing, emitPeekSpark, emitTearBurst } from './ParticleLayer';
 
 const STRIP_WIDTH = 0.25;
 const BODY_WIDTH = PACK_DIMS.width - STRIP_WIDTH;
@@ -124,6 +124,14 @@ export function ActivePack() {
     stripMat.uniforms.uOpacity.value = 1;
     stripMat.uniforms.uTearProgress.value = 0;
 
+    const activeCards = usePackStore.getState().activeCards;
+    const hasHighHit = activeCards.some(
+      (c) => c.card.rarity === 'mythic' || c.slotRole === 'double_hit',
+    );
+    const seamHex = hasHighHit ? '#FF8B38' : '#F5C562';
+    bodyMat.uniforms.uSeamGlowColor.value.set(seamHex);
+    stripMat.uniforms.uSeamGlowColor.value.set(seamHex);
+
     if (bodyMeshRef.current) {
       bodyMeshRef.current.position.set(-STRIP_WIDTH / 2, 0, 0.02);
       bodyMeshRef.current.rotation.set(0, 0, 0);
@@ -162,7 +170,20 @@ export function ActivePack() {
     soundEngine.stopTearCrinkle();
     soundEngine.playTearPop();
     const shakeScale = usePackStore.getState().tuning.shakeIntensity;
-    addCameraTrauma(0.28, shakeScale);
+    addCameraTrauma(0.32, shakeScale);
+    runtimeRefs.cameraPunch = Math.max(runtimeRefs.cameraPunch, 0.42);
+    triggerHaptic(22);
+    const activeCards = usePackStore.getState().activeCards;
+    const hasHighHit = activeCards.some(
+      (c) => c.card.rarity === 'mythic' || c.slotRole === 'double_hit',
+    );
+    runtimeRefs.revealLightPos = [
+      ACTIVE_PACK_TEAR_POSE.pos[0] + 0.3,
+      ACTIVE_PACK_TEAR_POSE.pos[1] + 0.8,
+      ACTIVE_PACK_TEAR_POSE.pos[2],
+    ];
+    runtimeRefs.revealLightColor = hasHighHit ? '#FF9844' : '#F6C869';
+    runtimeRefs.revealLightIntensity = Math.max(runtimeRefs.revealLightIntensity, 14);
     emitTearBurst(ACTIVE_PACK_TEAR_POSE.pos[0] + 0.55, ACTIVE_PACK_TEAR_POSE.pos[1] + 0.2, ACTIVE_PACK_TEAR_POSE.pos[2]);
     setExiting(true);
     document.body.style.cursor = '';
@@ -258,6 +279,13 @@ export function ActivePack() {
       // Subtle anticipation sway as the foil tears
       if (bodyMeshRef.current) {
         bodyMeshRef.current.rotation.z = Math.sin(st.tearProgress * Math.PI) * 0.025;
+      }
+
+      // Emit delicate sparks along the active tear seam as it rips open
+      if (st.dragVelocity > 0.06 && st.tearProgress > 0.04 && Math.random() < 0.42) {
+        const seamY = dest[1] + (0.5 - st.tearProgress) * PACK_DIMS.height * 0.92;
+        const seamColor = bodyMat.uniforms.uSeamGlowColor.value.getStyle();
+        emitPeekSpark(dest[0] + STRIP_REST_X * 1.05, seamY, dest[2] + 0.1, seamColor);
       }
 
       // Crossing t >= 0.90 triggers wrapper pop!

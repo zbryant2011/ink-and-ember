@@ -1,7 +1,12 @@
 import { create } from 'zustand';
 import { preloadCardArtForPack } from '../assets/assetLoader';
 import { generatePack } from '../data/mockSet';
-import type { DebugPackOverride, PackCardInstance } from '../data/types';
+import {
+  getCardEscalationTier,
+  type DebugPackOverride,
+  type EscalationTier,
+  type PackCardInstance,
+} from '../data/types';
 import { DEFAULT_TUNING, type TuningConfig } from './tuningConfig';
 
 export type PackPhase =
@@ -14,7 +19,63 @@ export type PackPhase =
   | 'PACK_SUMMARY'
   | 'BOX_EMPTY';
 
+export interface RevealCallout {
+  id: number;
+  tier: EscalationTier;
+  isSpecial: boolean;
+  badge: string;
+  cardName: string;
+  treatment: string | null;
+}
+
 export const PACKS_PER_BOX = 8;
+
+function buildRevealCallout(id: number, instance: PackCardInstance): RevealCallout {
+  const tier = getCardEscalationTier(instance);
+  const isSpecial =
+    tier === 'rare' ||
+    tier === 'mythic_bonus' ||
+    instance.isGildedFoil ||
+    instance.frameTreatment !== 'standard';
+  if (!isSpecial) {
+    const badge = instance.card.rarity === 'uncommon' ? 'UNCOMMON' : 'COMMON';
+    return {
+      id,
+      tier,
+      isSpecial: false,
+      badge,
+      cardName: instance.card.name,
+      treatment: null,
+    };
+  }
+
+  let badge = 'RARE';
+  if (instance.slotRole === 'double_hit') badge = 'DOUBLE HIT!';
+  else if (instance.card.rarity === 'mythic') badge = 'MYTHIC';
+  else if (instance.card.rarity === 'rare') badge = 'RARE';
+  else if (instance.isGildedFoil) badge = 'GILDED FOIL';
+  else if (instance.frameTreatment === 'showcase') badge = 'GRIMOIRE SHOWCASE';
+  else if (instance.frameTreatment === 'borderless') badge = 'BORDERLESS';
+
+  const parts: string[] = [];
+  if (instance.frameTreatment === 'borderless' && badge !== 'BORDERLESS') {
+    parts.push('Full-Bleed Borderless');
+  } else if (instance.frameTreatment === 'showcase' && badge !== 'GRIMOIRE SHOWCASE') {
+    parts.push('Grimoire Showcase');
+  }
+  if (instance.isGildedFoil && badge !== 'GILDED FOIL') {
+    parts.push('Gilded Foil');
+  }
+
+  return {
+    id,
+    tier,
+    isSpecial: true,
+    badge,
+    cardName: instance.card.name,
+    treatment: parts.length > 0 ? parts.join(' · ') : null,
+  };
+}
 
 export interface PackStoreState {
   hasEnteredTavern: boolean;
@@ -32,6 +93,10 @@ export interface PackStoreState {
   landedCardIds: string[];
   doubleHitRevealed: boolean;
   inspectedCardId: string | null;
+  showcasedCardId: string | null;
+  dismissedShowcaseCardIds: string[];
+  revealCallout: RevealCallout | null;
+  revealCalloutSeq: number;
   tuning: TuningConfig;
   debugOverride: DebugPackOverride;
   stickyOverride: boolean;
@@ -48,6 +113,8 @@ export interface PackStoreState {
   commitPackToCenter: (rng?: () => number) => boolean;
   completeTear: () => boolean;
   commitCardFlip: (instanceId: string) => boolean;
+  enterCardShowcase: (instanceId: string) => boolean;
+  placeShowcasedCard: () => boolean;
   markCardLanded: (instanceId: string) => boolean;
   setInspectedCard: (instanceId: string | null) => boolean;
   stepInspectedCard: (delta: 1 | -1) => boolean;
@@ -82,6 +149,10 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
   landedCardIds: [],
   doubleHitRevealed: false,
   inspectedCardId: null,
+  showcasedCardId: null,
+  dismissedShowcaseCardIds: [],
+  revealCallout: null,
+  revealCalloutSeq: 0,
   tuning: { ...DEFAULT_TUNING },
   debugOverride: 'none',
   stickyOverride: false,
@@ -158,6 +229,9 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
       landedCardIds: [],
       doubleHitRevealed: false,
       inspectedCardId: null,
+      showcasedCardId: null,
+      dismissedShowcaseCardIds: [],
+      revealCallout: null,
       debugOverride: state.stickyOverride ? state.debugOverride : 'none',
     });
     return true;
@@ -170,8 +244,8 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
   },
 
   commitCardFlip: (instanceId: string) => {
-    const { phase, activeCards, revealedCardIds, doubleHitRevealed } = get();
-    if (phase !== 'CARDS_REVEALING') return false;
+    const { phase, activeCards, revealedCardIds, doubleHitRevealed, showcasedCardId } = get();
+    if (phase !== 'CARDS_REVEALING' || showcasedCardId !== null) return false;
     const expectedNext = activeCards[revealedCardIds.length];
     if (!expectedNext || expectedNext.instanceId !== instanceId) return false;
 
@@ -183,19 +257,78 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
     return true;
   },
 
+  enterCardShowcase: (instanceId: string) => {
+    const {
+      phase,
+      activeCards,
+      revealedCardIds,
+      landedCardIds,
+      showcasedCardId,
+      revealCalloutSeq,
+    } = get();
+    if (phase !== 'CARDS_REVEALING') return false;
+    if (showcasedCardId !== null) return false;
+    if (!revealedCardIds.includes(instanceId)) return false;
+    if (landedCardIds.includes(instanceId)) return false;
+
+    const cardInstance = activeCards.find((card) => card.instanceId === instanceId);
+    if (!cardInstance) return false;
+
+    const nextSeq = revealCalloutSeq + 1;
+    const maybeCallout = buildRevealCallout(nextSeq, cardInstance);
+
+    set({
+      showcasedCardId: instanceId,
+      ...(maybeCallout
+        ? { revealCallout: maybeCallout, revealCalloutSeq: nextSeq }
+        : {}),
+    });
+    return true;
+  },
+
+  placeShowcasedCard: () => {
+    const { phase, showcasedCardId, dismissedShowcaseCardIds } = get();
+    if (phase !== 'CARDS_REVEALING' || showcasedCardId === null) return false;
+    set({
+      showcasedCardId: null,
+      dismissedShowcaseCardIds: dismissedShowcaseCardIds.includes(showcasedCardId)
+        ? dismissedShowcaseCardIds
+        : [...dismissedShowcaseCardIds, showcasedCardId],
+    });
+    return true;
+  },
+
   markCardLanded: (instanceId: string) => {
-    const { phase, activeCards, revealedCardIds, landedCardIds } = get();
+    const {
+      phase,
+      activeCards,
+      revealedCardIds,
+      landedCardIds,
+      dismissedShowcaseCardIds,
+      revealCalloutSeq,
+    } = get();
     if (phase !== 'CARDS_REVEALING') return false;
     if (!revealedCardIds.includes(instanceId)) return false;
     if (landedCardIds.includes(instanceId)) return false;
 
+    const landedInstance = activeCards.find((card) => card.instanceId === instanceId);
     const nextLanded = [...landedCardIds, instanceId];
     const allLanded =
       activeCards.length > 0 && nextLanded.length >= activeCards.length;
 
+    const alreadyAnnounced = dismissedShowcaseCardIds.includes(instanceId);
+    const nextSeq = revealCalloutSeq + 1;
+    const maybeCallout =
+      !alreadyAnnounced && landedInstance
+        ? buildRevealCallout(nextSeq, landedInstance)
+        : null;
+
     set({
       landedCardIds: nextLanded,
       phase: allLanded ? 'PACK_SUMMARY' : 'CARDS_REVEALING',
+      ...(maybeCallout
+        ? { revealCallout: maybeCallout, revealCalloutSeq: nextSeq }
+        : {}),
     });
     return true;
   },
@@ -209,7 +342,10 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
     ) {
       return false;
     }
-    set({ inspectedCardId: instanceId });
+    set({
+      inspectedCardId: instanceId,
+      ...(instanceId !== null ? { revealCallout: null } : {}),
+    });
     return true;
   },
 
@@ -238,6 +374,9 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
       landedCardIds: [],
       doubleHitRevealed: false,
       inspectedCardId: null,
+      showcasedCardId: null,
+      dismissedShowcaseCardIds: [],
+      revealCallout: null,
     });
     return true;
   },
@@ -257,6 +396,9 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
       landedCardIds: [],
       doubleHitRevealed: false,
       inspectedCardId: null,
+      showcasedCardId: null,
+      dismissedShowcaseCardIds: [],
+      revealCallout: null,
     }));
     return true;
   },
@@ -276,6 +418,9 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
       landedCardIds: [],
       doubleHitRevealed: false,
       inspectedCardId: null,
+      showcasedCardId: null,
+      dismissedShowcaseCardIds: [],
+      revealCallout: null,
     }));
   },
 
