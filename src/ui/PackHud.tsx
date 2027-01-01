@@ -1,10 +1,12 @@
 import { useEffect } from 'react';
 import { soundEngine } from '../audio/soundEngine';
+import { useFullscreenState } from '../pwa/displayManager';
 import { usePackStore } from '../state/packStore';
 
 interface PackHudProps {
   tuningOpen: boolean;
   onToggleTuning: () => void;
+  onReturnToEntry: () => void;
 }
 
 function formatTreatmentLabel(treatment: string, isFoil: boolean): string {
@@ -16,7 +18,7 @@ function formatTreatmentLabel(treatment: string, isFoil: boolean): string {
   return parts.join(' · ');
 }
 
-export function PackHud({ tuningOpen, onToggleTuning }: PackHudProps) {
+export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHudProps) {
   const phase = usePackStore((s) => s.phase);
   const totalPacksInBox = usePackStore((s) => s.totalPacksInBox);
   const remainingPacks = usePackStore((s) => s.remainingPacks);
@@ -31,6 +33,13 @@ export function PackHud({ tuningOpen, onToggleTuning }: PackHudProps) {
   const setInspectedCard = usePackStore((s) => s.setInspectedCard);
   const dismissFinalSummary = usePackStore((s) => s.dismissFinalSummary);
   const resetBox = usePackStore((s) => s.resetBox);
+
+  const {
+    isFullscreen,
+    isStandalone,
+    supported: fullscreenSupported,
+    toggle: toggleFullscreen,
+  } = useFullscreenState();
 
   const inspectedInstance = inspectedCardId
     ? activeCards.find((c) => c.instanceId === inspectedCardId) ?? null
@@ -50,11 +59,14 @@ export function PackHud({ tuningOpen, onToggleTuning }: PackHudProps) {
         const nextMuted = !usePackStore.getState().tuning.muted;
         updateTuning({ muted: nextMuted });
         soundEngine.setVolume(usePackStore.getState().tuning.masterVolume, nextMuted);
+      } else if ((e.key === 'f' || e.key === 'F' || e.code === 'KeyF') && fullscreenSupported && !isStandalone) {
+        e.preventDefault();
+        void toggleFullscreen();
       }
     };
     document.addEventListener('keydown', onKeyDown, true);
     return () => document.removeEventListener('keydown', onKeyDown, true);
-  }, [onToggleTuning, setInspectedCard, updateTuning]);
+  }, [fullscreenSupported, isStandalone, onToggleTuning, setInspectedCard, toggleFullscreen, updateTuning]);
 
   let counterText = `${remainingPacks} / ${totalPacksInBox} SEALED`;
   if (phase === 'PACK_TEARING' || phase === 'CARDS_REVEALING' || phase === 'PACK_SUMMARY') {
@@ -67,12 +79,12 @@ export function PackHud({ tuningOpen, onToggleTuning }: PackHudProps) {
   let hintSub = '';
 
   if (phase === 'BOX_IDLE') {
-    hintPrimary = 'Click or lift the brass-inlaid lid to unseal the collector’s box.';
-    hintSub = '8 gilded foil-parchment packs inside';
+    hintPrimary = 'Tap or lift the brass-inlaid lid to unseal the collector’s box.';
+    hintSub = 'Set 01: First Pour · 8 gilded foil-parchment packs';
   } else if (phase === 'BOX_OPENING') {
     hintPrimary = 'Dealing sealed packs to the corner tray…';
   } else if (phase === 'STACK_READY') {
-    hintPrimary = 'Click the corner pack to pull it forward, or drag it onto the center mat.';
+    hintPrimary = 'Tap the corner pack to pull it forward, or drag it onto the center mat.';
     hintSub = 'Upper-right stack';
   } else if (phase === 'PACK_DRAGGING') {
     hintPrimary = 'Release inside the glowing brass circle to prepare the tear.';
@@ -85,9 +97,9 @@ export function PackHud({ tuningOpen, onToggleTuning }: PackHudProps) {
     const nextCard = activeCards[nextIdx];
     if (nextCard?.slotRole === 'double_hit') {
       hintPrimary = 'A shimmering eighth card lies tucked beneath the bonus slot!';
-      hintSub = 'Surprise double-hit · drag to slow-roll peek or click to flip';
+      hintSub = 'Surprise double-hit · drag to slow-roll peek or tap to flip';
     } else if (nextIdx < total) {
-      hintPrimary = 'Click the top card to flip, or drag a corner to slow-roll peek.';
+      hintPrimary = 'Tap the top card to flip, or drag a corner to slow-roll peek.';
       hintSub = `Card ${nextIdx + 1} of ${total} · release under 45° snaps back`;
     } else {
       hintPrimary = 'Settling cards onto the playmat…';
@@ -98,14 +110,14 @@ export function PackHud({ tuningOpen, onToggleTuning }: PackHudProps) {
       hintSub = `${inspectedInstance.card.rarity.toUpperCase()} · ${formatTreatmentLabel(
         inspectedInstance.frameTreatment,
         inspectedInstance.isGildedFoil,
-      )} · Click card or press Esc to return`;
+      )} · Tap card or press Esc to return`;
     } else if (remainingPacks > 0) {
       hintPrimary = doubleHitRevealed
-        ? 'Double-Hit revealed! Hover cards to tilt, click to inspect, or pull the next pack.'
-        : 'Hover cards to tilt foil sheen, click to inspect, or click the corner stack for the next pack.';
+        ? 'Double-Hit revealed! Hover cards to tilt, tap to inspect, or pull the next pack.'
+        : 'Tilt cards for foil sheen, tap to inspect, or tap the corner stack for the next pack.';
       hintSub = `${remainingPacks} sealed ${remainingPacks === 1 ? 'pack' : 'packs'} remaining`;
     } else {
-      hintPrimary = 'Final pack opened! Inspect your pulls or clear the table to unseal a new box.';
+      hintPrimary = 'Final pack opened! Inspect your pulls or clear the table for a new box.';
       hintSub = 'Collector’s box empty';
     }
   }
@@ -124,6 +136,29 @@ export function PackHud({ tuningOpen, onToggleTuning }: PackHudProps) {
           </div>
 
           <div className="hud-controls">
+            <button
+              id="btn-return-tavern"
+              type="button"
+              className="hud-icon-btn"
+              onClick={onReturnToEntry}
+              aria-label="Return to tavern entrance"
+            >
+              <span>Tavern</span>
+            </button>
+
+            {fullscreenSupported && !isStandalone && (
+              <button
+                id="btn-toggle-fullscreen"
+                type="button"
+                className={`hud-icon-btn ${isFullscreen ? 'is-active' : ''}`}
+                onClick={() => void toggleFullscreen()}
+                aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+              >
+                <span>{isFullscreen ? 'Exit Full' : 'Full'}</span>
+                <span className="hud-keycap">F</span>
+              </button>
+            )}
+
             <button
               id="btn-toggle-mute"
               type="button"
@@ -179,8 +214,8 @@ export function PackHud({ tuningOpen, onToggleTuning }: PackHudProps) {
 
       {phase === 'BOX_EMPTY' && (
         <div className="hud-empty-cta">
-          <h2 className="hud-empty-heading">Archive Box Unsealed</h2>
-          <p className="hud-empty-sub">Eight folios drawn from the candlelit desk.</p>
+          <h2 className="hud-empty-heading">Collector&rsquo;s Box Unsealed</h2>
+          <p className="hud-empty-sub">Eight folios poured from the Hearth-Keep table.</p>
           <button
             id="btn-new-box"
             type="button"

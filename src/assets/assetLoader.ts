@@ -1,5 +1,8 @@
+import type { PackCardInstance } from '../data/types';
 import {
   ASSET_MANIFEST,
+  OPENING_TEXTURE_KEYS,
+  STAGE_TEXTURE_KEYS,
   getOptionalTexturePath,
   type TextureAssetKey,
 } from './assetManifest';
@@ -99,14 +102,49 @@ export function drawImageCover(
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
-/**
- * Warms all enabled manifest textures at app boot so card fronts, frames,
- * and foil masks are already decoded before CARDS_REVEALING mounts.
- */
-export function preloadManifestTextures(): void {
+function preloadKeys(keys: TextureAssetKey[]): void {
   if (typeof Image === 'undefined') return;
-  const keys = Object.keys(ASSET_MANIFEST.textures) as TextureAssetKey[];
   for (const key of keys) {
     requestManifestImage(key, () => {});
   }
+}
+
+/**
+ * Preloads the 4 layered opening-screen textures immediately on boot.
+ */
+export function preloadOpeningTextures(): void {
+  preloadKeys(OPENING_TEXTURE_KEYS);
+}
+
+/**
+ * Preloads the 18 tabletop, box, pack, frame, mask, and VFX textures
+ * so entering the tavern reveals a crisp, fully textured 3D table.
+ */
+export function preloadStageTextures(): void {
+  preloadKeys(STAGE_TEXTURE_KEYS);
+}
+
+/**
+ * Preloads only the artwork for cards inside the active pack right as the
+ * player pulls a pack to center (well before cards begin flipping).
+ */
+export function preloadCardArtForPack(cards: PackCardInstance[]): void {
+  if (typeof Image === 'undefined') return;
+  for (const inst of cards) {
+    const { card, frameTreatment } = inst;
+    if (frameTreatment !== 'standard' && card.altArtId && card.altArtId in ASSET_MANIFEST.textures) {
+      requestManifestImage(card.altArtId as TextureAssetKey, () => {});
+    }
+    if (card.artId in ASSET_MANIFEST.textures) {
+      requestManifestImage(card.artId as TextureAssetKey, () => {});
+    }
+  }
+}
+
+/**
+ * Backwards-compatible alias that warms core stage textures without eagerly
+ * downloading all 39 card paintings at initial page load.
+ */
+export function preloadManifestTextures(): void {
+  preloadStageTextures();
 }

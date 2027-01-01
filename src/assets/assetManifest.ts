@@ -1,7 +1,7 @@
 /**
- * Centralized Phase 2 drop-in registry for Nano Banana 3 textures and recorded Foley clips.
+ * Centralized asset registry for Ink & Ember textures (WebP) and Foley audio (WAV).
  *
- * When enabled: true, loaders pull PNG/WAV files from public/assets/... and fall back
+ * When enabled: true, loaders pull files from public/assets/... and fall back
  * cleanly to Phase 1 procedural canvas textures / Web Audio synthesis if unavailable
  * or when toggled to greybox/synth mode in Leva.
  */
@@ -35,36 +35,78 @@ export function setAudioMode(mode: AudioMode): void {
 
 export const ASSET_MANIFEST = {
   textures: {
-    box_front: { path: '/assets/box/box_front.png', enabled: true },
-    box_lid: { path: '/assets/box/box_lid.png', enabled: true },
-    box_side: { path: '/assets/box/box_side.png', enabled: true },
-    pack_body: { path: '/assets/pack/pack_body.png', enabled: true },
-    pack_tear_strip: { path: '/assets/pack/pack_tear_strip.png', enabled: true },
-    pack_crinkle_normal: { path: '/assets/pack/pack_crinkle_normal.png', enabled: true },
-    card_back: { path: '/assets/cards/card_back.png', enabled: true },
-    card_frame_common: { path: '/assets/cards/frames/frame_common.png', enabled: true },
-    card_frame_uncommon: { path: '/assets/cards/frames/frame_uncommon.png', enabled: true },
-    card_frame_rare: { path: '/assets/cards/frames/frame_rare.png', enabled: true },
-    card_frame_mythic: { path: '/assets/cards/frames/frame_mythic.png', enabled: true },
-    card_frame_showcase: { path: '/assets/cards/frames/frame_showcase.png', enabled: true },
-    foil_mask_standard: { path: '/assets/cards/masks/foil_mask_standard.png', enabled: true },
-    foil_mask_showcase: { path: '/assets/cards/masks/foil_mask_showcase.png', enabled: true },
-    table_playmat: { path: '/assets/stage/table_playmat.png', enabled: true },
-    vfx_dust_puff: { path: '/assets/vfx/dust_puff.png', enabled: true },
-    vfx_ember_spark: { path: '/assets/vfx/ember_spark.png', enabled: true },
-    vfx_gilded_ray: { path: '/assets/vfx/gilded_ray.png', enabled: true },
-    card_art_01: { path: '/assets/cards/art/card_art_01.png', enabled: true },
-    card_art_02: { path: '/assets/cards/art/card_art_02.png', enabled: true },
-    card_art_03: { path: '/assets/cards/art/card_art_03.png', enabled: false },
-    card_art_04: { path: '/assets/cards/art/card_art_04.png', enabled: true },
-    card_art_05: { path: '/assets/cards/art/card_art_05.png', enabled: false },
-    card_art_06: { path: '/assets/cards/art/card_art_06.png', enabled: false },
-    card_art_07: { path: '/assets/cards/art/card_art_07.png', enabled: false },
-    card_art_08: { path: '/assets/cards/art/card_art_08.png', enabled: false },
-    card_art_09: { path: '/assets/cards/art/card_art_09.png', enabled: false },
-    card_art_10: { path: '/assets/cards/art/card_art_10.png', enabled: false },
-    card_art_11: { path: '/assets/cards/art/card_art_11.png', enabled: false },
-    card_art_12: { path: '/assets/cards/art/card_art_12.png', enabled: false },
+    // Opening Screen ("Arriving at the Hearth") — 4 assets
+    opening_tavern_bg: { path: '/assets/opening/opening_tavern_bg.webp', enabled: true },
+    innkeeper_welcome: { path: '/assets/opening/innkeeper_welcome.webp', enabled: true },
+    opening_title_crest: { path: '/assets/opening/opening_title_crest.webp', enabled: true },
+    opening_door_vignette: { path: '/assets/opening/opening_door_vignette.webp', enabled: true },
+
+    // Tabletop Stage, Collector's Box & Booster Pack — 7 assets
+    table_playmat: { path: '/assets/stage/table_playmat.webp', enabled: true },
+    box_front: { path: '/assets/box/box_front.webp', enabled: true },
+    box_lid: { path: '/assets/box/box_lid.webp', enabled: true },
+    box_side: { path: '/assets/box/box_side.webp', enabled: true },
+    pack_body: { path: '/assets/pack/pack_body.webp', enabled: true },
+    pack_tear_strip: { path: '/assets/pack/pack_tear_strip.webp', enabled: true },
+    pack_crinkle_normal: { path: '/assets/pack/pack_crinkle_normal.webp', enabled: true },
+
+    // Card Back, Frames & Foil Masks — 8 assets
+    card_back: { path: '/assets/cards/card_back.webp', enabled: true },
+    card_frame_common: { path: '/assets/cards/frames/frame_common.webp', enabled: true },
+    card_frame_uncommon: { path: '/assets/cards/frames/frame_uncommon.webp', enabled: true },
+    card_frame_rare: { path: '/assets/cards/frames/frame_rare.webp', enabled: true },
+    card_frame_mythic: { path: '/assets/cards/frames/frame_mythic.webp', enabled: true },
+    card_frame_showcase: { path: '/assets/cards/frames/frame_showcase.webp', enabled: true },
+    foil_mask_standard: { path: '/assets/cards/masks/foil_mask_standard.webp', enabled: true },
+    foil_mask_showcase: { path: '/assets/cards/masks/foil_mask_showcase.webp', enabled: true },
+
+    // VFX Primitives — 3 assets
+    vfx_dust_puff: { path: '/assets/vfx/dust_puff.webp', enabled: true },
+    vfx_ember_spark: { path: '/assets/vfx/ember_spark.webp', enabled: true },
+    vfx_sun_ray: { path: '/assets/vfx/sun_ray.webp', enabled: true },
+
+    // Set 01: First Pour — Standard Card Art (001–030) — 30 assets
+    card_art_001: { path: '/assets/cards/art/card_001_pip.webp', enabled: true },
+    card_art_002: { path: '/assets/cards/art/card_002_maren.webp', enabled: true },
+    card_art_003: { path: '/assets/cards/art/card_003_toby.webp', enabled: true },
+    card_art_004: { path: '/assets/cards/art/card_004_bramble.webp', enabled: true },
+    card_art_005: { path: '/assets/cards/art/card_005_oren.webp', enabled: true },
+    card_art_006: { path: '/assets/cards/art/card_006_linnea.webp', enabled: true },
+    card_art_007: { path: '/assets/cards/art/card_007_hearth_moth_guides.webp', enabled: true },
+    card_art_008: { path: '/assets/cards/art/card_008_davos.webp', enabled: true },
+    card_art_009: { path: '/assets/cards/art/card_009_fenn.webp', enabled: true },
+    card_art_010: { path: '/assets/cards/art/card_010_first_ember.webp', enabled: true },
+    card_art_011: { path: '/assets/cards/art/card_011_oath_ground_indigo.webp', enabled: true },
+    card_art_012: { path: '/assets/cards/art/card_012_field_book_of_the_outer_reaches.webp', enabled: true },
+    card_art_013: { path: '/assets/cards/art/card_013_halima.webp', enabled: true },
+    card_art_014: { path: '/assets/cards/art/card_014_bram.webp', enabled: true },
+    card_art_015: { path: '/assets/cards/art/card_015_nori.webp', enabled: true },
+    card_art_016: { path: '/assets/cards/art/card_016_elowen.webp', enabled: true },
+    card_art_017: { path: '/assets/cards/art/card_017_barnaby.webp', enabled: true },
+    card_art_018: { path: '/assets/cards/art/card_018_rook.webp', enabled: true },
+    card_art_019: { path: '/assets/cards/art/card_019_to_those_still_on_the_road.webp', enabled: true },
+    card_art_020: { path: '/assets/cards/art/card_020_the_guildhall_sun_orrery.webp', enabled: true },
+    card_art_021: { path: '/assets/cards/art/card_021_charter_of_the_open_road.webp', enabled: true },
+    card_art_022: { path: '/assets/cards/art/card_022_tomas.webp', enabled: true },
+    card_art_023: { path: '/assets/cards/art/card_023_sora.webp', enabled: true },
+    card_art_024: { path: '/assets/cards/art/card_024_gideon.webp', enabled: true },
+    card_art_025: { path: '/assets/cards/art/card_025_vesper.webp', enabled: true },
+    card_art_026: { path: '/assets/cards/art/card_026_the_crossroads_bell_court.webp', enabled: true },
+    card_art_027: { path: '/assets/cards/art/card_027_guest_ledger.webp', enabled: true },
+    card_art_028: { path: '/assets/cards/art/card_028_aurelia.webp', enabled: true },
+    card_art_029: { path: '/assets/cards/art/card_029_calder.webp', enabled: true },
+    card_art_030: { path: '/assets/cards/art/card_030_solenne_and_kestrel.webp', enabled: true },
+
+    // Set 01: First Pour — Rare & Mythic Alt-Art Plates (022–030) — 9 assets
+    card_alt_022: { path: '/assets/cards/alt_art/card_022_tomas_alt.webp', enabled: true },
+    card_alt_023: { path: '/assets/cards/alt_art/card_023_sora_alt.webp', enabled: true },
+    card_alt_024: { path: '/assets/cards/alt_art/card_024_gideon_alt.webp', enabled: true },
+    card_alt_025: { path: '/assets/cards/alt_art/card_025_vesper_alt.webp', enabled: true },
+    card_alt_026: { path: '/assets/cards/alt_art/card_026_the_crossroads_bell_court_alt.webp', enabled: true },
+    card_alt_027: { path: '/assets/cards/alt_art/card_027_guest_ledger_alt.webp', enabled: true },
+    card_alt_028: { path: '/assets/cards/alt_art/card_028_aurelia_alt.webp', enabled: true },
+    card_alt_029: { path: '/assets/cards/alt_art/card_029_calder_alt.webp', enabled: true },
+    card_alt_030: { path: '/assets/cards/alt_art/card_030_solenne_and_kestrel_alt.webp', enabled: true },
   } satisfies Record<string, ManifestEntry>,
 
   audioOverrides: {
@@ -85,6 +127,34 @@ export const ASSET_MANIFEST = {
 
 export type TextureAssetKey = keyof typeof ASSET_MANIFEST.textures;
 export type AudioAssetKey = keyof typeof ASSET_MANIFEST.audioOverrides;
+
+export const OPENING_TEXTURE_KEYS: TextureAssetKey[] = [
+  'opening_tavern_bg',
+  'innkeeper_welcome',
+  'opening_title_crest',
+  'opening_door_vignette',
+];
+
+export const STAGE_TEXTURE_KEYS: TextureAssetKey[] = [
+  'table_playmat',
+  'box_front',
+  'box_lid',
+  'box_side',
+  'pack_body',
+  'pack_tear_strip',
+  'pack_crinkle_normal',
+  'card_back',
+  'card_frame_common',
+  'card_frame_uncommon',
+  'card_frame_rare',
+  'card_frame_mythic',
+  'card_frame_showcase',
+  'foil_mask_standard',
+  'foil_mask_showcase',
+  'vfx_dust_puff',
+  'vfx_ember_spark',
+  'vfx_sun_ray',
+];
 
 export function resolveAssetUrl(
   assetPath: string,

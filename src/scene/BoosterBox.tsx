@@ -6,6 +6,7 @@ import { soundEngine } from '../audio/soundEngine';
 import {
   getBoxLidTexture,
   getBoxSideTexture,
+  getBoxWallSideTexture,
   getCrinkleHeightTexture,
   getPackCoverTexture,
   getWalnutWoodTexture,
@@ -21,6 +22,7 @@ const FLY_COUNT = PACKS_PER_BOX;
 export function BoosterBox() {
   const phase = usePackStore((s) => s.phase);
   const boxId = usePackStore((s) => s.boxId);
+  const artMode = usePackStore((s) => s.tuning.artMode);
   const openBox = usePackStore((s) => s.openBox);
   const completeBoxOpening = usePackStore((s) => s.completeBoxOpening);
 
@@ -37,6 +39,7 @@ export function BoosterBox() {
 
   const lidTex = useMemo(() => getBoxLidTexture(), []);
   const sideTex = useMemo(() => getBoxSideTexture(), []);
+  const wallSideTex = useMemo(() => getBoxWallSideTexture(), []);
   const walnutTex = useMemo(() => getWalnutWoodTexture(), []);
   const packCoverTex = useMemo(() => getPackCoverTexture(), []);
   const crinkleTex = useMemo(() => getCrinkleHeightTexture(), []);
@@ -252,7 +255,7 @@ export function BoosterBox() {
         {/* Velvet interior pad */}
         <mesh position={[0, 0.17, 0]} receiveShadow>
           <boxGeometry args={[width - wall * 2, 0.04, depth - wall * 2]} />
-          <meshStandardMaterial color="#3A1D1B" roughness={0.94} metalness={0.02} />
+          <meshStandardMaterial color="#4E241C" roughness={0.94} metalness={0.02} />
         </mesh>
 
         {/* Four hollow walls */}
@@ -266,11 +269,11 @@ export function BoosterBox() {
         </mesh>
         <mesh position={[-width / 2 + wall / 2, height / 2, 0]} castShadow receiveShadow>
           <boxGeometry args={[wall, height, depth - wall * 2]} />
-          <meshStandardMaterial map={walnutTex} roughness={0.52} metalness={0.08} />
+          <meshStandardMaterial map={wallSideTex} roughness={0.48} metalness={0.16} />
         </mesh>
         <mesh position={[width / 2 - wall / 2, height / 2, 0]} castShadow receiveShadow>
           <boxGeometry args={[wall, height, depth - wall * 2]} />
-          <meshStandardMaterial map={walnutTex} roughness={0.52} metalness={0.08} />
+          <meshStandardMaterial map={wallSideTex} roughness={0.48} metalness={0.16} />
         </mesh>
 
         {/* Brass corner clasps */}
@@ -286,11 +289,13 @@ export function BoosterBox() {
           </mesh>
         ))}
 
-        {/* Front brass latch seated along top rim */}
-        <mesh position={[0, height * 0.9, depth / 2 + 0.04]} castShadow>
-          <boxGeometry args={[0.52, 0.15, 0.085]} />
-          <meshStandardMaterial color="#DAB168" roughness={0.24} metalness={0.9} />
-        </mesh>
+        {/* Front brass latch mesh only in greybox mode (painted box_front includes its own latch) */}
+        {artMode === 'greybox' && (
+          <mesh position={[0, height * 0.9, depth / 2 + 0.04]} castShadow>
+            <boxGeometry args={[0.52, 0.15, 0.085]} />
+            <meshStandardMaterial color="#DAB168" roughness={0.24} metalness={0.9} />
+          </mesh>
+        )}
 
         {/* Hinged lid pivot at rear top edge */}
         <group

@@ -22,6 +22,7 @@ export interface ISoundEngine {
   setHoldEscalation(tier: EscalationTier, intensity: number): void;
   stopHoldEscalation(): void;
   playCardKerplunk(tier: EscalationTier): void;
+  playTavernWelcome(): void;
   stopAllLoops(): void;
 }
 
@@ -705,6 +706,31 @@ class ProceduralSoundEngine implements ISoundEngine {
         });
       }
     }
+  }
+
+  playTavernWelcome(): void {
+    // Cozy warm harp/chime chord + soft wooden threshold settle when entering the tavern
+    this.playNoiseBurst({
+      duration: 0.14,
+      filterType: 'bandpass',
+      freqStart: 480,
+      freqEnd: 260,
+      q: 1.6,
+      gainPeak: 0.08,
+      reverb: true,
+    });
+    const chord = [293.66, 369.99, 440.0, 587.33]; // Warm D major open tavern chord
+    chord.forEach((freq, idx) => {
+      this.playTone({
+        type: idx === 0 ? 'triangle' : 'sine',
+        freqStart: freq,
+        duration: 1.15 - idx * 0.08,
+        attack: 0.018,
+        gainPeak: idx === 0 ? 0.095 : 0.07,
+        delay: 0.04 + idx * 0.065,
+        reverb: true,
+      });
+    });
   }
 
   stopAllLoops(): void {

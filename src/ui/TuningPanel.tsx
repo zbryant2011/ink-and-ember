@@ -213,10 +213,10 @@ export function TuningPanel({ open }: TuningPanelProps) {
       style={{
         display: open ? 'block' : 'none',
         position: 'fixed',
-        top: 64,
-        right: 24,
+        top: 'calc(50px + env(safe-area-inset-top))',
+        right: 'calc(16px + env(safe-area-inset-right))',
         zIndex: 30,
-        maxHeight: 'calc(100vh - 88px)',
+        maxHeight: 'calc(100dvh - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom))',
         overflowY: 'auto',
         borderRadius: 6,
         boxShadow: '0 14px 36px rgba(0,0,0,0.65)',
