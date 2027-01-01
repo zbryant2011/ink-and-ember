@@ -19,6 +19,9 @@ export const runtimeRefs = {
   peekOriginByCardId: {} as Record<string, PoseSnapshot>,
   activePackTornOut: false,
   lastCardDealTimeMs: 0,
+  inspectDragOffsetX: 0,
+  inspectDragging: false,
+  suppressInspectClickUntilMs: 0,
 };
 
 export function addCameraTrauma(amount: number, intensityScale = 1.0): void {

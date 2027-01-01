@@ -179,7 +179,7 @@ export function TableStage() {
           position={[0, -0.24, 0]}
           receiveShadow
           onClick={(e) => {
-            if (inspectedCardId) {
+            if (inspectedCardId && performance.now() >= runtimeRefs.suppressInspectClickUntilMs) {
               e.stopPropagation();
               setInspectedCard(null);
             }
@@ -201,7 +201,7 @@ export function TableStage() {
         rotation={[-Math.PI / 2, 0, 0]}
         receiveShadow
         onClick={(e) => {
-          if (inspectedCardId) {
+          if (inspectedCardId && performance.now() >= runtimeRefs.suppressInspectClickUntilMs) {
             e.stopPropagation();
             setInspectedCard(null);
           }
@@ -222,7 +222,7 @@ export function TableStage() {
         position={[PACK_STACK_ANCHOR[0] + 0.16, 0.006, PACK_STACK_ANCHOR[2] + 0.16]}
         rotation={[-Math.PI / 2, 0, -0.04]}
         onClick={(e) => {
-          if (phase === 'PACK_SUMMARY' && remainingPacks === 0) {
+          if (phase === 'PACK_SUMMARY' && remainingPacks === 0 && !inspectedCardId) {
             e.stopPropagation();
             dismissFinalSummary();
           }

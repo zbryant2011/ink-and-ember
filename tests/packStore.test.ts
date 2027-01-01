@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PACKS_PER_BOX, usePackStore } from '../src/state/packStore';
+import {
+  getInspectOrderCards,
+  PACKS_PER_BOX,
+  usePackStore,
+} from '../src/state/packStore';
 
 function deterministicRng(): () => number {
   let s = 2026;
@@ -152,5 +156,62 @@ describe('packStore deterministic FSM', () => {
     usePackStore.getState().returnToEntry();
     expect(usePackStore.getState().hasEnteredTavern).toBe(false);
     expect(usePackStore.getState().phase).toBe('STACK_READY');
+  });
+
+  it('orders cards by spreadIndex and steps inspected cards with wrap-around on 7- and 8-card packs', () => {
+    const rng = deterministicRng();
+    usePackStore.getState().openBox();
+    usePackStore.getState().completeBoxOpening();
+
+    // Rejects outside PACK_SUMMARY
+    expect(usePackStore.getState().stepInspectedCard(1)).toBe(false);
+    expect(usePackStore.getState().stepInspectedCard(-1)).toBe(false);
+
+    // Test both 7-card standard pack and 8-card double_hit pack
+    for (const override of ['standard', 'double_hit'] as const) {
+      usePackStore.getState().setDebugOverride(override);
+      expect(usePackStore.getState().commitPackToCenter(rng)).toBe(true);
+      expect(usePackStore.getState().completeTear()).toBe(true);
+
+      const active = usePackStore.getState().activeCards;
+      expect(active).toHaveLength(override === 'double_hit' ? 8 : 7);
+
+      // Still rejects during CARDS_REVEALING
+      expect(usePackStore.getState().stepInspectedCard(1)).toBe(false);
+
+      for (const card of active) {
+        usePackStore.getState().commitCardFlip(card.instanceId);
+        usePackStore.getState().markCardLanded(card.instanceId);
+      }
+      expect(usePackStore.getState().phase).toBe('PACK_SUMMARY');
+
+      // Rejects when no card is currently inspected
+      expect(usePackStore.getState().stepInspectedCard(1)).toBe(false);
+      expect(usePackStore.getState().stepInspectedCard(-1)).toBe(false);
+
+      const ordered = getInspectOrderCards(active);
+      for (let i = 1; i < ordered.length; i++) {
+        expect(ordered[i].spreadIndex).toBeGreaterThan(ordered[i - 1].spreadIndex);
+      }
+
+      // Start at first visual card, step forward full cycle + wrap
+      expect(usePackStore.getState().setInspectedCard(ordered[0].instanceId)).toBe(true);
+      for (let i = 1; i < ordered.length; i++) {
+        expect(usePackStore.getState().stepInspectedCard(1)).toBe(true);
+        expect(usePackStore.getState().inspectedCardId).toBe(ordered[i].instanceId);
+      }
+      expect(usePackStore.getState().stepInspectedCard(1)).toBe(true);
+      expect(usePackStore.getState().inspectedCardId).toBe(ordered[0].instanceId);
+
+      // Step backward wraps cleanly to last visual card and traverses in reverse
+      expect(usePackStore.getState().stepInspectedCard(-1)).toBe(true);
+      expect(usePackStore.getState().inspectedCardId).toBe(
+        ordered[ordered.length - 1].instanceId,
+      );
+      expect(usePackStore.getState().stepInspectedCard(-1)).toBe(true);
+      expect(usePackStore.getState().inspectedCardId).toBe(
+        ordered[ordered.length - 2].instanceId,
+      );
+    }
   });
 });

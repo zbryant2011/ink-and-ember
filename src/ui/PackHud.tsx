@@ -1,7 +1,9 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import { useFullscreenState } from '../pwa/displayManager';
-import { usePackStore } from '../state/packStore';
+import { getInspectOrderCards, usePackStore } from '../state/packStore';
+import { runtimeRefs } from '../state/runtimeRefs';
+import { evaluateInspectSwipe } from './inspectSwipe';
 
 interface PackHudProps {
   tuningOpen: boolean;
@@ -31,6 +33,7 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
 
   const updateTuning = usePackStore((s) => s.updateTuning);
   const setInspectedCard = usePackStore((s) => s.setInspectedCard);
+  const stepInspectedCard = usePackStore((s) => s.stepInspectedCard);
   const dismissFinalSummary = usePackStore((s) => s.dismissFinalSummary);
   const resetBox = usePackStore((s) => s.resetBox);
 
@@ -41,9 +44,23 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
     toggle: toggleFullscreen,
   } = useFullscreenState();
 
+  const orderedInspectCards = getInspectOrderCards(activeCards);
   const inspectedInstance = inspectedCardId
     ? activeCards.find((c) => c.instanceId === inspectedCardId) ?? null
     : null;
+  const inspectedOrderIndex = inspectedInstance
+    ? orderedInspectCards.findIndex((c) => c.instanceId === inspectedInstance.instanceId)
+    : -1;
+
+  const navigateInspected = useCallback(
+    (delta: 1 | -1) => {
+      soundEngine.unlock();
+      if (stepInspectedCard(delta)) {
+        soundEngine.playCardSlide();
+      }
+    },
+    [stepInspectedCard],
+  );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -51,6 +68,14 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.key === 'Escape') {
         setInspectedCard(null);
+      } else if (
+        (e.key === 'ArrowRight' || e.key === 'ArrowLeft') &&
+        usePackStore.getState().phase === 'PACK_SUMMARY' &&
+        usePackStore.getState().inspectedCardId !== null
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        navigateInspected(e.key === 'ArrowRight' ? 1 : -1);
       } else if (e.key === 't' || e.key === 'T' || e.code === 'KeyT') {
         e.preventDefault();
         onToggleTuning();
@@ -66,7 +91,129 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
     };
     document.addEventListener('keydown', onKeyDown, true);
     return () => document.removeEventListener('keydown', onKeyDown, true);
-  }, [fullscreenSupported, isStandalone, onToggleTuning, setInspectedCard, toggleFullscreen, updateTuning]);
+  }, [
+    fullscreenSupported,
+    isStandalone,
+    navigateInspected,
+    onToggleTuning,
+    setInspectedCard,
+    toggleFullscreen,
+    updateTuning,
+  ]);
+
+  const inspectSwipeEnabled =
+    phase === 'PACK_SUMMARY' && inspectedCardId !== null && activeCards.length > 1;
+
+  // Left/right touch & mouse swipe navigation when inspecting a card
+  useEffect(() => {
+    if (!inspectSwipeEnabled) {
+      runtimeRefs.inspectDragging = false;
+      runtimeRefs.inspectDragOffsetX = 0;
+      return;
+    }
+
+    let activePointerId: number | null = null;
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastMs = 0;
+    let smoothVx = 0;
+    let horizontalLocked = false;
+    let moved = false;
+
+    const resetGesture = () => {
+      activePointerId = null;
+      runtimeRefs.inspectDragging = false;
+      runtimeRefs.inspectDragOffsetX = 0;
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const target = e.target as Element | null;
+      if (
+        target?.closest(
+          'button, input, select, a, #tuning-panel-root, .hud-controls, .hud-clear-btn, .hud-inspect-nav',
+        )
+      ) {
+        return;
+      }
+      runtimeRefs.suppressInspectClickUntilMs = 0;
+      activePointerId = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      lastX = e.clientX;
+      lastMs = performance.now();
+      smoothVx = 0;
+      horizontalLocked = false;
+      moved = false;
+    };
+
+    const onPointerMove = (mv: PointerEvent) => {
+      if (activePointerId === null || mv.pointerId !== activePointerId) return;
+      const now = performance.now();
+      const dtSec = Math.max(0.008, (now - lastMs) / 1000);
+      const dx = mv.clientX - startX;
+      const dy = mv.clientY - startY;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist >= 10) moved = true;
+      if (!horizontalLocked && Math.abs(dx) >= 10 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+        horizontalLocked = true;
+      }
+
+      const instVx = (mv.clientX - lastX) / dtSec;
+      smoothVx = smoothVx * 0.45 + instVx * 0.55;
+      lastX = mv.clientX;
+      lastMs = now;
+
+      if (horizontalLocked) {
+        const swipeSpanPx = Math.min(220, Math.max(110, window.innerWidth * 0.28));
+        runtimeRefs.inspectDragging = true;
+        runtimeRefs.inspectDragOffsetX = Math.max(-1.35, Math.min(1.35, dx / swipeSpanPx));
+      }
+    };
+
+    const onPointerUp = (up: PointerEvent) => {
+      if (activePointerId === null || up.pointerId !== activePointerId) return;
+      const dx = up.clientX - startX;
+      const dy = up.clientY - startY;
+      const shouldSuppressClick = moved || horizontalLocked;
+      const idleSec = Math.max(0, (performance.now() - lastMs) / 1000);
+      const vx = smoothVx * Math.exp(-idleSec / 0.08);
+      resetGesture();
+
+      if (shouldSuppressClick) {
+        runtimeRefs.suppressInspectClickUntilMs = performance.now() + 260;
+      }
+      const dir = evaluateInspectSwipe({
+        dx,
+        dy,
+        vx,
+        viewportWidth: window.innerWidth,
+      });
+      if (dir !== 0) {
+        navigateInspected(dir);
+      }
+    };
+
+    const onPointerCancel = (ev: PointerEvent) => {
+      if (activePointerId === null || ev.pointerId !== activePointerId) return;
+      resetGesture();
+    };
+
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+      resetGesture();
+    };
+  }, [inspectSwipeEnabled, navigateInspected]);
 
   let counterText = `${remainingPacks} / ${totalPacksInBox} SEALED`;
   if (phase === 'PACK_TEARING' || phase === 'CARDS_REVEALING' || phase === 'PACK_SUMMARY') {
@@ -103,10 +250,10 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
   } else if (phase === 'PACK_SUMMARY') {
     if (inspectedInstance) {
       hintPrimary = inspectedInstance.card.name;
-      hintSub = `${inspectedInstance.card.rarity.toUpperCase()} · ${formatTreatmentLabel(
+      hintSub = `Card ${inspectedOrderIndex + 1} of ${orderedInspectCards.length} · ${inspectedInstance.card.rarity.toUpperCase()} · ${formatTreatmentLabel(
         inspectedInstance.frameTreatment,
         inspectedInstance.isGildedFoil,
-      )} · Tap card or press Esc to return`;
+      )} · Swipe or Arrows · Tap to close`;
     } else if (remainingPacks > 0) {
       hintPrimary = doubleHitRevealed
         ? 'Double-Hit revealed! Hover cards to tilt, tap to inspect, or pull the next pack.'
@@ -183,6 +330,35 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
             </button>
           </div>
         </div>
+
+        {phase === 'PACK_SUMMARY' && inspectedInstance && activeCards.length > 1 && (
+          <>
+            <button
+              id="btn-inspect-prev"
+              type="button"
+              className="hud-inspect-nav hud-inspect-nav-prev"
+              aria-label="Previous card"
+              onClick={(e) => {
+                e.stopPropagation();
+                navigateInspected(-1);
+              }}
+            >
+              ‹
+            </button>
+            <button
+              id="btn-inspect-next"
+              type="button"
+              className="hud-inspect-nav hud-inspect-nav-next"
+              aria-label="Next card"
+              onClick={(e) => {
+                e.stopPropagation();
+                navigateInspected(1);
+              }}
+            >
+              ›
+            </button>
+          </>
+        )}
 
         <div className="hud-bottom-row">
           {hintPrimary && phase !== 'BOX_EMPTY' && (
