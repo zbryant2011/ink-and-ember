@@ -7,6 +7,7 @@ import {
   type EscalationTier,
   type PackCardInstance,
 } from '../data/types';
+import { useCollectionStore } from './collectionStore';
 import { DEFAULT_TUNING, type TuningConfig } from './tuningConfig';
 
 export type PackPhase =
@@ -79,6 +80,8 @@ function buildRevealCallout(id: number, instance: PackCardInstance): RevealCallo
 
 export interface PackStoreState {
   hasEnteredTavern: boolean;
+  collectionOpen: boolean;
+  collectionReturnTarget: 'entry' | 'table';
   phase: PackPhase;
   previousPhaseBeforeDrag: 'STACK_READY' | 'PACK_SUMMARY';
   boxId: number;
@@ -101,9 +104,11 @@ export interface PackStoreState {
   debugOverride: DebugPackOverride;
   stickyOverride: boolean;
 
-  // Tavern entry screen navigation
+  // Tavern entry screen & collection binder navigation
   enterTavern: () => void;
   returnToEntry: () => void;
+  openCollection: (source?: 'entry' | 'table') => void;
+  closeCollection: () => void;
 
   // Deterministic FSM transitions
   openBox: () => boolean;
@@ -135,6 +140,8 @@ export function getInspectOrderCards(cards: PackCardInstance[]): PackCardInstanc
 
 export const usePackStore = create<PackStoreState>((set, get) => ({
   hasEnteredTavern: false,
+  collectionOpen: false,
+  collectionReturnTarget: 'table',
   phase: 'BOX_IDLE',
   previousPhaseBeforeDrag: 'STACK_READY',
   boxId: 1,
@@ -159,7 +166,15 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
 
   enterTavern: () => set({ hasEnteredTavern: true }),
 
-  returnToEntry: () => set({ hasEnteredTavern: false, inspectedCardId: null }),
+  returnToEntry: () => set({ hasEnteredTavern: false, collectionOpen: false, inspectedCardId: null }),
+
+  openCollection: (source) =>
+    set((state) => ({
+      collectionOpen: true,
+      collectionReturnTarget: source ?? (state.hasEnteredTavern ? 'table' : 'entry'),
+    })),
+
+  closeCollection: () => set({ collectionOpen: false }),
 
   openBox: () => {
     if (get().phase !== 'BOX_IDLE') return false;
@@ -254,6 +269,7 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
       doubleHitRevealed:
         doubleHitRevealed || expectedNext.slotRole === 'double_hit',
     });
+    useCollectionStore.getState().recordPulledCard(expectedNext);
     return true;
   },
 
@@ -330,6 +346,9 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
         ? { revealCallout: maybeCallout, revealCalloutSeq: nextSeq }
         : {}),
     });
+    if (allLanded) {
+      useCollectionStore.getState().recordPackCompleted();
+    }
     return true;
   },
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useEffect, useState } from 'react';
 import { resolveAssetUrl } from '../assets/assetManifest';
 import { soundEngine } from '../audio/soundEngine';
 import {
@@ -6,6 +6,7 @@ import {
   useFullscreenState,
   usePwaInstallPrompt,
 } from '../pwa/displayManager';
+import { getCollectionStats, useCollectionStore } from '../state/collectionStore';
 import { usePackStore } from '../state/packStore';
 
 const DUST_MOTES = Array.from({ length: 14 }, (_, i) => ({
@@ -23,9 +24,13 @@ interface EntryScreenProps {
 
 export function EntryScreen({ onEntered }: EntryScreenProps) {
   const enterTavern = usePackStore((s) => s.enterTavern);
+  const openCollection = usePackStore((s) => s.openCollection);
   const muted = usePackStore((s) => s.tuning.muted);
   const masterVolume = usePackStore((s) => s.tuning.masterVolume);
   const updateTuning = usePackStore((s) => s.updateTuning);
+  const variants = useCollectionStore((s) => s.variants);
+  const unseenCount = useCollectionStore((s) => s.unseenCardIds.length);
+  const collectionStats = useMemo(() => getCollectionStats(variants), [variants]);
 
   const { canInstall, promptInstall } = usePwaInstallPrompt();
   const { isFullscreen, isStandalone, supported: fullscreenSupported, toggle: toggleFullscreen } =
@@ -40,6 +45,7 @@ export function EntryScreen({ onEntered }: EntryScreenProps) {
       innkeeper: resolveAssetUrl('/assets/opening/innkeeper_welcome.webp'),
       crest: resolveAssetUrl('/assets/opening/opening_title_crest.webp'),
       door: resolveAssetUrl('/assets/opening/opening_door_vignette.webp'),
+      binderCrest: resolveAssetUrl('/assets/binder/binder_crest.webp'),
     }),
     [],
   );
@@ -215,6 +221,33 @@ export function EntryScreen({ onEntered }: EntryScreenProps) {
           onClick={handleEnter}
         >
           Pull Up a Chair
+        </button>
+
+        <button
+          id="btn-entry-collection"
+          type="button"
+          className="entry-binder-btn"
+          onClick={() => {
+            soundEngine.unlock();
+            soundEngine.playBinderOpen();
+            openCollection('entry');
+          }}
+        >
+          <img
+            src={urls.binderCrest}
+            alt=""
+            className="entry-binder-crest"
+            draggable={false}
+          />
+          <span>Collector&rsquo;s Binder</span>
+          {collectionStats.uniqueCardsOwned > 0 && (
+            <span className="entry-binder-count">
+              {collectionStats.uniqueCardsOwned}/{collectionStats.totalSetCards}
+            </span>
+          )}
+          {unseenCount > 0 && (
+            <span className="entry-binder-dot" aria-label={`${unseenCount} new cards`} />
+          )}
         </button>
 
         <p className="entry-rotate-hint" aria-live="polite">
