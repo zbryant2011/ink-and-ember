@@ -86,9 +86,24 @@ export function subscribeTextureRefresh(listener: () => void): () => void {
   };
 }
 
-function getCardArtKey(card: CardDefinition, preferAlt = false): TextureAssetKey | null {
-  if (preferAlt && card.altArtId && card.altArtId in ASSET_MANIFEST.textures) {
-    return card.altArtId as TextureAssetKey;
+export function getCardArtKey(
+  card: CardDefinition,
+  treatment: CardFrameTreatment = 'standard',
+): TextureAssetKey | null {
+  if (treatment === 'borderless') {
+    if (card.heroArtId && card.heroArtId in ASSET_MANIFEST.textures) {
+      return card.heroArtId as TextureAssetKey;
+    }
+    if (card.altArtId && card.altArtId in ASSET_MANIFEST.textures) {
+      return card.altArtId as TextureAssetKey;
+    }
+  } else if (treatment === 'showcase') {
+    if (card.altArtId && card.altArtId in ASSET_MANIFEST.textures) {
+      return card.altArtId as TextureAssetKey;
+    }
+    if (card.heroArtId && card.heroArtId in ASSET_MANIFEST.textures) {
+      return card.heroArtId as TextureAssetKey;
+    }
   }
   return card.artId in ASSET_MANIFEST.textures ? (card.artId as TextureAssetKey) : null;
 }
@@ -886,7 +901,7 @@ function renderStandardCard(
   const H = CARD_CANVAS_HEIGHT;
   const pal = RARITY_PALETTE[card.rarity];
 
-  const artKey = getCardArtKey(card);
+  const artKey = getCardArtKey(card, 'standard');
   const artImg = artKey ? requestManifestImage(artKey, onAssetLoad) : null;
   const frameImg = requestManifestImage(getStandardFrameKey(card.rarity), onAssetLoad);
 
@@ -1134,7 +1149,7 @@ function renderBorderlessCard(
   const H = CARD_CANVAS_HEIGHT;
   const pal = RARITY_PALETTE[card.rarity];
 
-  const artKey = getCardArtKey(card, true);
+  const artKey = getCardArtKey(card, 'borderless');
   const artImg = artKey ? requestManifestImage(artKey, onAssetLoad) : null;
 
   // Edge-to-edge full-bleed art
@@ -1232,7 +1247,17 @@ function renderBorderlessCard(
   ctx.textAlign = 'left';
   ctx.fillText(`INK & EMBER · ${card.setNumber}`, 76, H - 62);
   ctx.textAlign = 'right';
-  ctx.fillText(isFoil ? 'BORDERLESS · GILDED' : 'BORDERLESS ALT-ART', W - 76, H - 62);
+  ctx.fillText(
+    card.heroArtId
+      ? isFoil
+        ? 'HERO PORTRAIT · GILDED'
+        : 'HERO PORTRAIT'
+      : isFoil
+        ? 'BORDERLESS · GILDED'
+        : 'BORDERLESS ALT-ART',
+    W - 76,
+    H - 62,
+  );
 }
 
 function renderShowcaseCard(
@@ -1245,7 +1270,7 @@ function renderShowcaseCard(
   const H = CARD_CANVAS_HEIGHT;
   const pal = RARITY_PALETTE[card.rarity];
 
-  const artKey = getCardArtKey(card, true);
+  const artKey = getCardArtKey(card, 'showcase');
   const artImg = artKey ? requestManifestImage(artKey, onAssetLoad) : null;
   const showcaseFrameImg = requestManifestImage('card_frame_showcase', onAssetLoad);
 

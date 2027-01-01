@@ -20,7 +20,7 @@ describe('ASSET_MANIFEST integrity, PWA artifacts, and live toggles', () => {
     setAudioMode('foley');
   });
 
-  it('has all 94 enabled textures and 12 audio files present under public/ with non-zero size', () => {
+  it('has all 99 enabled textures and 12 audio files present under public/ with non-zero size', () => {
     const textureEntries = Object.entries(ASSET_MANIFEST.textures);
     const audioEntries = Object.entries(ASSET_MANIFEST.audioOverrides);
 
@@ -42,7 +42,7 @@ describe('ASSET_MANIFEST integrity, PWA artifacts, and live toggles', () => {
       expect(fs.statSync(diskPath).size, `Empty audio for ${key}`).toBeGreaterThan(0);
     }
 
-    expect(enabledTextures).toBe(94);
+    expect(enabledTextures).toBe(99);
     expect(enabledAudio).toBe(12);
   });
 

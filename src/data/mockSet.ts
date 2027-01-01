@@ -7,9 +7,9 @@ import type {
 } from './types';
 
 /**
- * Ink & Ember — Unified Initial Card Set (50 Cards: 001–050)
- * 17 Common · 14 Uncommon · 13 Rare · 6 Mythic
- * 25 Living Ink / Alt-Art plates (including 6 primary Living Ink showcase plates).
+ * Ink & Ember — Unified Initial Card Set (52 Cards: 001–052)
+ * 17 Common · 14 Uncommon · 13 Rare · 8 Mythic
+ * 27 dedicated alt-art / hero-portrait chase cards (25 Living Ink plates + 3 Stylized Hero Portrait plates).
  * setNumber denominators are derived dynamically from RAW_CARDS.length.
  */
 const RAW_CARDS: Array<Omit<CardDefinition, 'setNumber'>> = [
@@ -369,6 +369,7 @@ const RAW_CARDS: Array<Omit<CardDefinition, 'setNumber'>> = [
     flavorText: '“The world didn’t end at the fog line. It was just waiting for someone to glide across.”',
     artId: 'card_art_030',
     altArtId: 'card_alt_030',
+    heroArtId: 'card_hero_030',
     paletteAccent: '#D89A48',
     supportsBorderless: true,
     supportsShowcase: true,
@@ -614,6 +615,36 @@ const RAW_CARDS: Array<Omit<CardDefinition, 'setNumber'>> = [
     artId: 'card_alt_050',
     altArtId: 'card_alt_050',
     paletteAccent: '#E0782F',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+
+  // ── Set 01 Lead Protagonists — Standalone Mythics (051–052) ──────────────
+  {
+    id: 'solenne-wind-rider',
+    name: 'Solenne, Wind-Rider of the Mist-Wall',
+    essenceCost: 4,
+    typeLine: 'Mythic Hero — Wayfarer',
+    rarity: 'mythic',
+    flavorText: 'A map only tells you where yesterday’s tide stood. Step into the updraft, and the horizon writes itself.',
+    artId: 'card_art_051',
+    altArtId: 'card_hero_051',
+    heroArtId: 'card_hero_051',
+    paletteAccent: '#D89A48',
+    supportsBorderless: true,
+    supportsShowcase: true,
+  },
+  {
+    id: 'kestrel-sun-hawk',
+    name: 'Kestrel, Sun-Hawk of the Rim',
+    essenceCost: 3,
+    typeLine: 'Mythic Companion — Wayfarer',
+    rarity: 'mythic',
+    flavorText: 'Compass needles spin madly in a Mist Tide. Kestrel simply banks into the sun-break and expects you to keep up.',
+    artId: 'card_art_052',
+    altArtId: 'card_hero_052',
+    heroArtId: 'card_hero_052',
+    paletteAccent: '#C97A32',
     supportsBorderless: true,
     supportsShowcase: true,
   },

@@ -96,10 +96,10 @@ describe('collectionStore & binder helpers', () => {
 
     const stats = getCollectionStats(state.variants);
     expect(stats.uniqueCardsOwned).toBe(1);
-    expect(stats.totalSetCards).toBe(50);
+    expect(stats.totalSetCards).toBe(52);
     expect(stats.totalCopies).toBe(3);
     expect(stats.uniqueAltArtsOwned).toBe(1);
-    expect(stats.totalDedicatedAltArts).toBe(25);
+    expect(stats.totalDedicatedAltArts).toBe(27);
     expect(stats.totalFoilVariantsOwned).toBe(1);
 
     state.markCardSeen(MOCK_SET[1].id);
@@ -128,7 +128,7 @@ describe('collectionStore & binder helpers', () => {
 
     const st = useCollectionStore.getState();
 
-    // Master all = 50 slots, 2 owned, 48 empty
+    // Master all = 52 slots, 2 owned, 50 empty
     const masterAll = buildBinderSlots({
       variants: st.variants,
       unseenCardIds: st.unseenCardIds,
@@ -136,11 +136,11 @@ describe('collectionStore & binder helpers', () => {
       tab: 'all',
       circle: 'all',
     });
-    expect(masterAll).toHaveLength(50);
+    expect(masterAll).toHaveLength(52);
     expect(masterAll.filter((s) => s.kind === 'owned')).toHaveLength(2);
-    expect(masterAll.filter((s) => s.kind === 'empty')).toHaveLength(48);
+    expect(masterAll.filter((s) => s.kind === 'empty')).toHaveLength(50);
 
-    // Master special = 25 dedicated chase slots (Maren & Aurelia filled)
+    // Master special = 27 dedicated chase slots (Maren & Aurelia filled)
     const masterSpecial = buildBinderSlots({
       variants: st.variants,
       unseenCardIds: st.unseenCardIds,
@@ -148,11 +148,21 @@ describe('collectionStore & binder helpers', () => {
       tab: 'special',
       circle: 'all',
     });
-    expect(masterSpecial).toHaveLength(25);
+    expect(masterSpecial).toHaveLength(27);
     expect(masterSpecial.filter((s) => s.kind === 'owned')).toHaveLength(2);
     expect(masterSpecial.every((s) => s.isSpecialChase)).toBe(true);
 
-    // Master faction filters for expanded frontier factions
+    // Master faction filters for expanded frontier factions & Wayfarer Hero Suite
+    const wayfarerIds = buildBinderSlots({
+      variants: st.variants,
+      unseenCardIds: st.unseenCardIds,
+      viewMode: 'master',
+      tab: 'all',
+      circle: 'Wayfarer',
+    }).map((s) => s.card.id);
+    expect(wayfarerIds).toEqual(
+      expect.arrayContaining(['solenne-and-kestrel', 'solenne-wind-rider', 'kestrel-sun-hawk']),
+    );
     expect(
       buildBinderSlots({ variants: st.variants, unseenCardIds: st.unseenCardIds, viewMode: 'master', tab: 'all', circle: 'Kilnspire' }),
     ).toHaveLength(3);

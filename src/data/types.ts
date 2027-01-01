@@ -22,6 +22,7 @@ export interface CardDefinition {
   flavorText: string; // Italicized tavern/library lore
   artId: string; // Maps to assetManifest (procedural glyph in Phase 1, PNG/WebP in Phase 2)
   altArtId?: string; // Optional dedicated alt-art painting for Borderless / Showcase pulls
+  heroArtId?: string; // Optional flagship Stylized Hero Portrait plate (3:4) for Borderless chase pulls
   paletteAccent: string; // Hex accent for greybox emblem & subtle card glow
   supportsShowcase?: boolean;
   supportsBorderless?: boolean;

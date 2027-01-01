@@ -72,7 +72,7 @@ export function getCardById(cardId: string): CardDefinition | undefined {
 }
 
 export function getDedicatedAltArtCards(): CardDefinition[] {
-  return MOCK_SET.filter((c) => Boolean(c.altArtId));
+  return MOCK_SET.filter((c) => Boolean(c.altArtId || c.heroArtId));
 }
 
 export function makeVariantKey(
@@ -129,7 +129,7 @@ export function getCollectionStats(
     activeVariants
       .filter((v) => {
         const card = CARD_BY_ID.get(v.cardId);
-        return Boolean(card?.altArtId) && v.frameTreatment !== 'standard';
+        return Boolean(card?.altArtId || card?.heroArtId) && v.frameTreatment !== 'standard';
       })
       .map((v) => v.cardId),
   );
@@ -202,7 +202,7 @@ export function buildBinderSlots({
         variant: entry,
         summary: getCardCollectionSummary(variants, card.id),
         isUnseen: unseenSet.has(card.id),
-        isSpecialChase: Boolean(card.altArtId) && entry.frameTreatment !== 'standard',
+        isSpecialChase: Boolean(card.altArtId || card.heroArtId) && entry.frameTreatment !== 'standard',
       };
     });
   }
@@ -528,6 +528,10 @@ export const useCollectionStore = create<CollectionStoreState>((set, get) => ({
       ['vesper-flame-shaper', 'showcase', false, 1],
       ['aurelia-first-scribe', 'borderless', true, 1],
       ['solenne-and-kestrel', 'standard', false, 1],
+      ['solenne-and-kestrel', 'showcase', false, 1],
+      ['solenne-and-kestrel', 'borderless', true, 1],
+      ['solenne-wind-rider', 'borderless', false, 1],
+      ['kestrel-sun-hawk', 'standard', false, 1],
       ['kethra-kilnspire-factor', 'borderless', false, 1],
       ['orrin-ash-boughs', 'showcase', false, 1],
       ['saltflat-tidebeast', 'standard', false, 1],
@@ -561,7 +565,7 @@ export const useCollectionStore = create<CollectionStoreState>((set, get) => ({
       variants[std.variantKey] = std;
       totalCardsPulled += 2;
 
-      if (card.altArtId) {
+      if (card.altArtId || card.heroArtId) {
         const b = makeVariantEntry(card.id, 'borderless', true, 1, now - idx * 15000);
         const s = makeVariantEntry(card.id, 'showcase', false, 1, now - idx * 12000);
         variants[b.variantKey] = b;

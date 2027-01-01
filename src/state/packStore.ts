@@ -53,11 +53,17 @@ function buildRevealCallout(id: number, instance: PackCardInstance): RevealCallo
   else if (instance.card.rarity === 'rare') badge = 'RARE';
   else if (instance.isGildedFoil) badge = 'GILDED FOIL';
   else if (instance.frameTreatment === 'showcase') badge = 'GRIMOIRE SHOWCASE';
-  else if (instance.frameTreatment === 'borderless') badge = 'BORDERLESS';
+  else if (instance.frameTreatment === 'borderless') {
+    badge = instance.card.heroArtId ? 'HERO PORTRAIT' : 'BORDERLESS';
+  }
 
   const parts: string[] = [];
-  if (instance.frameTreatment === 'borderless' && badge !== 'BORDERLESS') {
-    parts.push('Full-Bleed Borderless');
+  if (
+    instance.frameTreatment === 'borderless' &&
+    badge !== 'BORDERLESS' &&
+    badge !== 'HERO PORTRAIT'
+  ) {
+    parts.push(instance.card.heroArtId ? 'Hero Portrait' : 'Full-Bleed Borderless');
   } else if (instance.frameTreatment === 'showcase' && badge !== 'GRIMOIRE SHOWCASE') {
     parts.push('Grimoire Showcase');
   }

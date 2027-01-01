@@ -140,7 +140,17 @@ export function preloadCardArtForPack(cards: PackCardInstance[]): void {
   if (typeof Image === 'undefined') return;
   for (const inst of cards) {
     const { card, frameTreatment } = inst;
-    if (frameTreatment !== 'standard' && card.altArtId && card.altArtId in ASSET_MANIFEST.textures) {
+    if (
+      frameTreatment === 'borderless' &&
+      card.heroArtId &&
+      card.heroArtId in ASSET_MANIFEST.textures
+    ) {
+      requestManifestImage(card.heroArtId as TextureAssetKey, () => {});
+    } else if (
+      frameTreatment !== 'standard' &&
+      card.altArtId &&
+      card.altArtId in ASSET_MANIFEST.textures
+    ) {
       requestManifestImage(card.altArtId as TextureAssetKey, () => {});
     }
     if (card.artId in ASSET_MANIFEST.textures) {

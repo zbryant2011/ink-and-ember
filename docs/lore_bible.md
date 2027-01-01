@@ -1,6 +1,6 @@
 # Ink & Ember — World & Lore Bible
 
-> **Status:** Living narrative canon (v1.2 — Set 02 *The Frontier Rush* roster, mistlure canon lock & `@sprite-artist` art briefs).
+> **Status:** Living narrative canon (v1.3 — Set 01 Lead Protagonists Solenne & Kestrel Hero Suite, Stylized Hero Portrait chase tier & `@sprite-artist` art briefs).
 > **Companion Visual Spec:** `docs/asset_plan.md` (v2 Dual-Medium Signature: *Ember* Core oil-on-linen + *Living Ink* watercolor & tinted ink).
 > **Purpose:** Canonical narrative, cosmology, faction, and creature scaffolding for *Ink & Ember*—designed to support asymmetric city-building, combat, targeted destruction/removal, and pragmatic subterfuge without hard-coding a rigid world map.
 
@@ -147,3 +147,24 @@ Building directly on *First Pour*'s cliffhangers (Solenne & Kestrel's sealed bra
 | `048` | **Counterfeit Wax & Mistlure** | Tactic · Sabotage (*Pragmatic Subterfuge*) | `Prefix A1` (`1:1`) | Plants a forged guild seal and harvested, jarred `mistlure` frond to redirect the nearest frontier monster onto a rival settlement. *"A forged Wayfarer seal points the caravan left; a jarred mistlure frond calls the canyon-pack right. Neither side ever sees the hand that lit the fuse."* |
 | `049` | **The Brass Chronicle of Kilnspire** | Relic · Story Event (*Guilds × Kilnspire*) | `Prefix A2` (`3:4`) / `A1` | Pays off Solenne & Kestrel's return—reveals hidden frontier thresholds and sparks the race to claim newly opened passes. *"When the frost-sealed cylinder finally cracked open on the Bell-Court table, the silence was louder than any warning bell."* |
 | `050` | **Flare of the Molten Ledger** | Event · Frontier Crisis (*The Hearth-Keep*) | `Prefix A2` (`3:4`) | Pays off the Guest Ledger flare—summons an allied Hero directly onto a contested threshold at the cost of hearth stability. *"Tomas never locked the front door, because a signature in the Guest Ledger is a promise—and tonight, three pages are burning gold."* |
+---
+
+## 10. Set 01 Lead Protagonists — Solenne & Kestrel Hero Suite (`030` Hero + Standalone `051`–`052`)
+
+**Solenne** and **Kestrel** serve as the flagship lead protagonists of *Set 01: First Pour*'s narrative arc—bridging the sunlit warmth of the Hearth-Keep with the untamed frontier beyond the Mist-Wall. Beyond their existing duo card (`030`, Standard `1:1` + Alt-Art `3:4`), their protagonist suite introduces a **Stylized Hero Portrait (`_hero.png`, `3:4`)** chase tier and two iconic standalone Mythic cards (`051`–`052`).
+
+### Stylized Hero Portrait Chase Tier (`_hero.png`, `3:4`)
+- **Role:** A flagship mythic chase treatment sitting above standard `Prefix A1` impasto oil (`1:1`) and regular `Prefix A2` wide-scene showcase alt-art (`3:4`).
+- **Visual Language:** Monumental low-angle chest-up or 3/4 portrait framing combining grounded, refined *Living Ink* watercolor/gouache and delicate sepia/indigo ink linework on cold-press paper with luminous golden-hour *Ember* rim light, sweeping wind-stream calligraphy, and thin geometric gold astrolabe/compass halo arcs. Strictly full-bleed, zero photorealistic gloss, zero chibi proportions, calm lower third for borderless card legibility.
+
+### Locked Protagonist Visual Continuity (Benchmarked to `card_030` Plates)
+- **Solenne:** Mid-20s woman with sunlit warm-freckled skin, wind-tossed wavy chestnut-brown hair, and bright hazel eyes; wears a weathered ochre-brown split-tail leather flight coat with crossed harness straps, brass buckles, fingerless leather gauntlets, olive-taupe trousers, mid-calf boots, and a long billowing ivory-linen wind scarf, carrying the engraved weathered **sealed brass chronicle cylinder**.
+- **Kestrel:** Proud crested golden-tawny **sun-hawk** with chestnut-and-ochre primaries tipped in dark umber, speckled cream-and-amber breast, swept-back tawny head-plumes, sharp amber-gold eyes with dark eye-stripe, hooked slate-grey beak, and golden talons.
+
+### Protagonist Suite Roster (`030` Hero + `051`–`052`)
+
+| # | Card Name | Type & Circle | Art Lanes | Narrative Role & Flavor Text |
+| :--- | :--- | :--- | :--- | :--- |
+| `030` *(Hero)* | **Solenne & Kestrel, First Beyond the Rim** | Mythic Hero · Wayfarer | Hero Portrait (`3:4`, `_hero.png`) | Monumental duo chase portrait capturing the iconic lead pair shoulder-to-wing as the Mist-Wall parts behind them. *"The world didn't end at the fog line. It was just waiting for someone to glide across."* |
+| `051` | **Solenne, Wind-Rider of the Mist-Wall** | Mythic Hero · Wayfarer *(Essence 4)* | `Prefix A1` (`1:1`) + Hero Portrait (`3:4`, `_hero.png`) | Standalone trailblazer spotlight—spends ephemeral Living Ink wind-drafts to chart shifting thresholds, bypass rival wards, and anchor new player-built outposts beyond the Rim. *"A map only tells you where yesterday's tide stood. Step into the updraft, and the horizon writes itself."* |
+| `052` | **Kestrel, Sun-Hawk of the Rim** | Mythic Companion · Wayfarer *(Essence 3)* | `Prefix A1` (`1:1`) + Hero Portrait (`3:4`, `_hero.png`) | Standalone frontier legend—the living compass who reads thermal corridors through Mist Tides before brass instruments can, spots `mistlures` and gorge ambushes from above, and carries urgent dispatches back to the Bell-Court. *"Compass needles spin madly in a Mist Tide. Kestrel simply banks into the sun-break and expects you to keep up."* |

@@ -29,10 +29,16 @@ interface VariantChoice {
   ownedEntry: CollectedVariantEntry | null;
 }
 
-function formatTreatmentBadge(treatment: CardFrameTreatment, isFoil: boolean): string {
+function formatTreatmentBadge(
+  treatment: CardFrameTreatment,
+  isFoil: boolean,
+  isHeroPortrait = false,
+): string {
   const base =
     treatment === 'borderless'
-      ? 'Full-Bleed Borderless'
+      ? isHeroPortrait
+        ? 'Hero Portrait'
+        : 'Full-Bleed Borderless'
       : treatment === 'showcase'
         ? 'Grimoire Showcase'
         : 'Standard Frame';
@@ -63,7 +69,7 @@ function buildVariantChoices(
       key,
       frameTreatment: treatment,
       isGildedFoil: isFoil,
-      label: formatTreatmentBadge(treatment, isFoil),
+      label: formatTreatmentBadge(treatment, isFoil, Boolean(card.heroArtId)),
       ownedEntry: ownedByKey.get(key) ?? null,
     };
   });
@@ -389,9 +395,17 @@ export function BinderCardInspect({
                 );
               })}
             </div>
-            {card.altArtId && (
+            {(card.altArtId || card.heroArtId) && (
               <p className="binder-ledger-alt-note">
-                {card.altArtId === card.artId ? (
+                {card.heroArtId && card.altArtId && card.heroArtId !== card.altArtId ? (
+                  <>
+                    Features both a <em>Living Ink</em> wide-scene plate (Grimoire Showcase) and a flagship <em>Stylized Hero Portrait</em> chase plate (Full-Bleed Borderless).
+                  </>
+                ) : card.heroArtId ? (
+                  <>
+                    Flagship <em>Stylized Hero Portrait</em> chase illustration available in Borderless &amp; Grimoire Showcase pulls.
+                  </>
+                ) : card.altArtId === card.artId ? (
                   <>
                     Painted in the <em>Living Ink</em> showcase style — full-bleed vertical plate shines in Borderless &amp; Grimoire Showcase pulls.
                   </>
