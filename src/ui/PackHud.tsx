@@ -94,13 +94,9 @@ export function PackHud({ tuningOpen, onToggleTuning, onReturnToEntry }: PackHud
   } else if (phase === 'CARDS_REVEALING') {
     const nextIdx = revealedCardIds.length;
     const total = activeCards.length;
-    const nextCard = activeCards[nextIdx];
-    if (nextCard?.slotRole === 'double_hit') {
-      hintPrimary = 'A shimmering eighth card lies tucked beneath the bonus slot!';
-      hintSub = 'Surprise double-hit · drag to slow-roll peek or tap to flip';
-    } else if (nextIdx < total) {
-      hintPrimary = 'Tap the top card to flip, or drag a corner to slow-roll peek.';
-      hintSub = `Card ${nextIdx + 1} of ${total} · release under 45° snaps back`;
+    if (nextIdx < total) {
+      hintPrimary = 'Tap to flip, or swipe right / up to slow-roll peek.';
+      hintSub = `Card ${nextIdx + 1} of ${total} · pull further or flick to flip`;
     } else {
       hintPrimary = 'Settling cards onto the playmat…';
     }

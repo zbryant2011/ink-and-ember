@@ -120,7 +120,7 @@ export default function App() {
               fov: 38,
               near: 0.1,
               far: 100,
-              position: [0, 15.2, 7.6],
+              position: [0, 12.9, 6.1],
             }}
           >
             <TableStage />

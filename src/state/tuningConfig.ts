@@ -27,7 +27,7 @@ export const DEFAULT_TUNING: TuningConfig = {
   apexHangScale: 1.0,
   kerplunkSquash: 1.0,
   doubleHitChance: 0.15,
-  masterVolume: 0.75,
+  masterVolume: 0.88,
   muted: false,
   artMode: 'phase2',
   audioMode: 'foley',

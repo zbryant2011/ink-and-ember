@@ -43,65 +43,102 @@ describe('MOCK_SET integrity', () => {
 });
 
 describe('generatePack', () => {
-  it('generates backwards-order packs with 3C -> 2U -> 1R/M -> 1 Bonus', () => {
+  it('generates randomized packs with 3C, 2U, 1R/M, 1 Bonus and preserved spreadIndex slots', () => {
     const rng = createSeededRng(42);
     for (let i = 0; i < 40; i++) {
       const pack = generatePack({ packId: `test-${i}`, rng });
       expect(pack.length === 7 || pack.length === 8).toBe(true);
 
-      // Verify sequential slotIndex values
+      // Verify sequential flip-order slotIndex values & unique spreadIndex slots
       pack.forEach((entry, idx) => {
         expect(entry.slotIndex).toBe(idx);
       });
+      const spreadSet = new Set(pack.map((c) => c.spreadIndex));
+      expect(spreadSet.size).toBe(pack.length);
 
-      // Slots 0..2: 3 distinct Commons, standard, non-foil
-      const commons = pack.slice(0, 3);
+      // 3 distinct Commons, standard, non-foil, spreadIndex 0..2
+      const commons = pack.filter((c) => c.slotRole === 'common');
+      expect(commons).toHaveLength(3);
       commons.forEach((c) => {
         expect(c.card.rarity).toBe('common');
-        expect(c.slotRole).toBe('common');
         expect(c.frameTreatment).toBe('standard');
         expect(c.isGildedFoil).toBe(false);
+        expect([0, 1, 2]).toContain(c.spreadIndex);
       });
       expect(new Set(commons.map((c) => c.card.id)).size).toBe(3);
 
-      // Slots 3..4: 2 distinct Uncommons, standard, non-foil
-      const uncommons = pack.slice(3, 5);
+      // 2 distinct Uncommons, standard, non-foil, spreadIndex 3..4
+      const uncommons = pack.filter((c) => c.slotRole === 'uncommon');
+      expect(uncommons).toHaveLength(2);
       uncommons.forEach((c) => {
         expect(c.card.rarity).toBe('uncommon');
-        expect(c.slotRole).toBe('uncommon');
         expect(c.frameTreatment).toBe('standard');
         expect(c.isGildedFoil).toBe(false);
+        expect([3, 4]).toContain(c.spreadIndex);
       });
       expect(new Set(uncommons.map((c) => c.card.id)).size).toBe(2);
 
-      // Slot 5: Rare or Mythic, standard, non-foil
-      const slot5 = pack[5];
-      expect(slot5.slotRole).toBe('rare_or_mythic');
-      expect(['rare', 'mythic']).toContain(slot5.card.rarity);
-      expect(slot5.frameTreatment).toBe('standard');
-      expect(slot5.isGildedFoil).toBe(false);
+      // 1 Rare or Mythic, standard, non-foil, spreadIndex 5
+      const hero = pack.find((c) => c.slotRole === 'rare_or_mythic')!;
+      expect(hero).toBeDefined();
+      expect(['rare', 'mythic']).toContain(hero.card.rarity);
+      expect(hero.frameTreatment).toBe('standard');
+      expect(hero.isGildedFoil).toBe(false);
+      expect(hero.spreadIndex).toBe(5);
 
-      // Slot 6: Guaranteed Bonus (Borderless, Showcase, or Gilded Foil)
-      const slot6 = pack[6];
-      expect(slot6.slotRole).toBe('bonus');
-      expect(slot6.frameTreatment !== 'standard' || slot6.isGildedFoil).toBe(true);
+      // 1 Guaranteed Bonus (Borderless, Showcase, or Gilded Foil), spreadIndex 6
+      const bonus = pack.find((c) => c.slotRole === 'bonus')!;
+      expect(bonus).toBeDefined();
+      expect(bonus.frameTreatment !== 'standard' || bonus.isGildedFoil).toBe(true);
+      expect(bonus.spreadIndex).toBe(6);
 
-      // Optional Slot 7: Double-Hit
+      // Optional Double-Hit, spreadIndex 7
+      const doubleHit = pack.find((c) => c.slotRole === 'double_hit');
       if (pack.length === 8) {
-        const slot7 = pack[7];
-        expect(slot7.slotRole).toBe('double_hit');
-        expect(['rare', 'mythic']).toContain(slot7.card.rarity);
-        expect(['borderless', 'showcase']).toContain(slot7.frameTreatment);
-        expect(slot7.isGildedFoil).toBe(true);
-        expect(getCardEscalationTier(slot7)).toBe('mythic_bonus');
+        expect(doubleHit).toBeDefined();
+        expect(['rare', 'mythic']).toContain(doubleHit!.card.rarity);
+        expect(['borderless', 'showcase']).toContain(doubleHit!.frameTreatment);
+        expect(doubleHit!.isGildedFoil).toBe(true);
+        expect(doubleHit!.spreadIndex).toBe(7);
+        expect(getCardEscalationTier(doubleHit!)).toBe('mythic_bonus');
+      } else {
+        expect(doubleHit).toBeUndefined();
       }
     }
+  });
+
+  it('shuffles rare_or_mythic and bonus across early, middle, and late pull positions', () => {
+    const rng = createSeededRng(777);
+    const heroBuckets = { early: 0, mid: 0, late: 0 };
+    const bonusBuckets = { early: 0, mid: 0, late: 0 };
+
+    for (let i = 0; i < 200; i++) {
+      const pack = generatePack({ packId: `shuffle-${i}`, rng });
+      const heroIdx = pack.find((c) => c.slotRole === 'rare_or_mythic')!.slotIndex;
+      const bonusIdx = pack.find((c) => c.slotRole === 'bonus')!.slotIndex;
+
+      if (heroIdx <= 2) heroBuckets.early++;
+      else if (heroIdx <= 4) heroBuckets.mid++;
+      else heroBuckets.late++;
+
+      if (bonusIdx <= 2) bonusBuckets.early++;
+      else if (bonusIdx <= 4) bonusBuckets.mid++;
+      else bonusBuckets.late++;
+    }
+
+    expect(heroBuckets.early).toBeGreaterThan(25);
+    expect(heroBuckets.mid).toBeGreaterThan(20);
+    expect(heroBuckets.late).toBeGreaterThan(25);
+
+    expect(bonusBuckets.early).toBeGreaterThan(25);
+    expect(bonusBuckets.mid).toBeGreaterThan(20);
+    expect(bonusBuckets.late).toBeGreaterThan(25);
   });
 
   it('matches expected Monte Carlo weights across 2,000 seeded packs', () => {
     const rng = createSeededRng(1337);
     const total = 2000;
-    let mythicSlot5 = 0;
+    let mythicSlot = 0;
     let doubleHits = 0;
     let borderlessBonus = 0;
     let showcaseBonus = 0;
@@ -109,19 +146,22 @@ describe('generatePack', () => {
 
     for (let i = 0; i < total; i++) {
       const pack = generatePack({ packId: `mc-${i}`, rng });
-      if (pack[5].card.rarity === 'mythic') mythicSlot5++;
+      const hero = pack.find((c) => c.slotRole === 'rare_or_mythic')!;
+      const bonus = pack.find((c) => c.slotRole === 'bonus')!;
+
+      if (hero.card.rarity === 'mythic') mythicSlot++;
       if (pack.length === 8) doubleHits++;
-      if (pack[6].isGildedFoil) {
+      if (bonus.isGildedFoil) {
         gildedFoilBonus++;
-      } else if (pack[6].frameTreatment === 'borderless') {
+      } else if (bonus.frameTreatment === 'borderless') {
         borderlessBonus++;
-      } else if (pack[6].frameTreatment === 'showcase') {
+      } else if (bonus.frameTreatment === 'showcase') {
         showcaseBonus++;
       }
     }
 
-    expect(mythicSlot5 / total).toBeGreaterThan(0.16);
-    expect(mythicSlot5 / total).toBeLessThan(0.24);
+    expect(mythicSlot / total).toBeGreaterThan(0.16);
+    expect(mythicSlot / total).toBeLessThan(0.24);
 
     expect(doubleHits / total).toBeGreaterThan(0.11);
     expect(doubleHits / total).toBeLessThan(0.19);
@@ -141,32 +181,36 @@ describe('generatePack', () => {
 
     const standard = generatePack({ override: 'standard', rng });
     expect(standard).toHaveLength(7);
-    expect(standard[5].card.rarity).toBe('rare');
+    expect(standard.find((c) => c.slotRole === 'rare_or_mythic')!.card.rarity).toBe('rare');
 
     const mythicClimax = generatePack({ override: 'mythic_climax', rng });
-    expect(mythicClimax[5].card.rarity).toBe('mythic');
-    expect(mythicClimax[6].card.rarity).toBe('mythic');
-    expect(mythicClimax[6].isGildedFoil).toBe(true);
-    expect(['borderless', 'showcase']).toContain(mythicClimax[6].frameTreatment);
+    expect(mythicClimax.find((c) => c.slotRole === 'rare_or_mythic')!.card.rarity).toBe('mythic');
+    const mythicBonus = mythicClimax.find((c) => c.slotRole === 'bonus')!;
+    expect(mythicBonus.card.rarity).toBe('mythic');
+    expect(mythicBonus.isGildedFoil).toBe(true);
+    expect(['borderless', 'showcase']).toContain(mythicBonus.frameTreatment);
 
     const borderless = generatePack({ override: 'borderless_bonus', rng });
-    expect(borderless[6].frameTreatment).toBe('borderless');
-    expect(['rare', 'mythic']).toContain(borderless[6].card.rarity);
+    const borderlessSlot = borderless.find((c) => c.slotRole === 'bonus')!;
+    expect(borderlessSlot.frameTreatment).toBe('borderless');
+    expect(['rare', 'mythic']).toContain(borderlessSlot.card.rarity);
 
     const showcase = generatePack({ override: 'grimoire_showcase', rng });
-    expect(showcase[6].frameTreatment).toBe('showcase');
-    expect(['rare', 'mythic']).toContain(showcase[6].card.rarity);
+    const showcaseSlot = showcase.find((c) => c.slotRole === 'bonus')!;
+    expect(showcaseSlot.frameTreatment).toBe('showcase');
+    expect(['rare', 'mythic']).toContain(showcaseSlot.card.rarity);
 
     const gilded = generatePack({ override: 'gilded_foil', rng });
-    expect(gilded[6].isGildedFoil).toBe(true);
-    expect(['rare', 'mythic']).toContain(gilded[6].card.rarity);
+    const gildedSlot = gilded.find((c) => c.slotRole === 'bonus')!;
+    expect(gildedSlot.isGildedFoil).toBe(true);
+    expect(['rare', 'mythic']).toContain(gildedSlot.card.rarity);
 
     const doubleHit = generatePack({ override: 'double_hit', rng });
     expect(doubleHit).toHaveLength(8);
-    expect(doubleHit[7].slotRole).toBe('double_hit');
-    expect(doubleHit[7].isGildedFoil).toBe(true);
-    expect(['borderless', 'showcase']).toContain(doubleHit[7].frameTreatment);
-    expect(['rare', 'mythic']).toContain(doubleHit[7].card.rarity);
+    const dhSlot = doubleHit.find((c) => c.slotRole === 'double_hit')!;
+    expect(dhSlot.isGildedFoil).toBe(true);
+    expect(['borderless', 'showcase']).toContain(dhSlot.frameTreatment);
+    expect(['rare', 'mythic']).toContain(dhSlot.card.rarity);
   });
 });
 
@@ -182,6 +226,7 @@ describe('getCardEscalationTier', () => {
         instanceId: '1',
         card: common,
         slotIndex: 0,
+        spreadIndex: 0,
         slotRole: 'common',
         frameTreatment: 'standard',
         isGildedFoil: false,
@@ -193,6 +238,7 @@ describe('getCardEscalationTier', () => {
         instanceId: '2',
         card: uncommon,
         slotIndex: 3,
+        spreadIndex: 3,
         slotRole: 'uncommon',
         frameTreatment: 'standard',
         isGildedFoil: false,
@@ -204,6 +250,7 @@ describe('getCardEscalationTier', () => {
         instanceId: '3',
         card: rare,
         slotIndex: 5,
+        spreadIndex: 5,
         slotRole: 'rare_or_mythic',
         frameTreatment: 'standard',
         isGildedFoil: false,
@@ -215,6 +262,7 @@ describe('getCardEscalationTier', () => {
         instanceId: '4',
         card: uncommon,
         slotIndex: 6,
+        spreadIndex: 6,
         slotRole: 'bonus',
         frameTreatment: 'showcase',
         isGildedFoil: false,
@@ -226,6 +274,7 @@ describe('getCardEscalationTier', () => {
         instanceId: '5',
         card: rare,
         slotIndex: 6,
+        spreadIndex: 6,
         slotRole: 'bonus',
         frameTreatment: 'borderless',
         isGildedFoil: false,
@@ -237,6 +286,7 @@ describe('getCardEscalationTier', () => {
         instanceId: '6',
         card: mythic,
         slotIndex: 5,
+        spreadIndex: 5,
         slotRole: 'rare_or_mythic',
         frameTreatment: 'standard',
         isGildedFoil: false,

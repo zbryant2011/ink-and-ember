@@ -17,6 +17,7 @@ export interface ISoundEngine {
   playTearSnap(kind: 'puncture' | 'breakthrough'): void;
   playTearPop(): void;
   playCardSlide(): void;
+  playCardFlipLaunch(tier: EscalationTier): void;
   playCardSnapBack(): void;
   playSweepOff(): void;
   setHoldEscalation(tier: EscalationTier, intensity: number): void;
@@ -58,7 +59,7 @@ class ProceduralSoundEngine implements ISoundEngine {
   private tearLoop: TearLoopNodes | null = null;
   private escalationLoop: EscalationLoopNodes | null = null;
 
-  private volume = 0.75;
+  private volume = 0.88;
   private muted = false;
   private lastCrackleTime = 0;
 
@@ -83,19 +84,28 @@ class ProceduralSoundEngine implements ISoundEngine {
 
       const master = this.ctx.createGain();
       master.gain.value = this.muted ? 0 : this.volume;
-      master.connect(this.ctx.destination);
+
+      // Mastering glue compressor keeps heavy slams and brass swells loud & punchy without clipping
+      const compressor = this.ctx.createDynamicsCompressor();
+      compressor.threshold.value = -14;
+      compressor.knee.value = 12;
+      compressor.ratio.value = 4;
+      compressor.attack.value = 0.003;
+      compressor.release.value = 0.14;
+      master.connect(compressor);
+      compressor.connect(this.ctx.destination);
       this.masterGain = master;
 
-      // Subtle warm wooden room slap/reverb tail using short filtered feedback delay
+      // Warm wooden room slap/reverb tail using short filtered feedback delay
       const delay = this.ctx.createDelay(0.4);
       delay.delayTime.value = 0.095;
       const damp = this.ctx.createBiquadFilter();
       damp.type = 'lowpass';
-      damp.frequency.value = 1850;
+      damp.frequency.value = 1950;
       const feedback = this.ctx.createGain();
-      feedback.gain.value = 0.24;
+      feedback.gain.value = 0.28;
       const reverbSend = this.ctx.createGain();
-      reverbSend.gain.value = 0.16;
+      reverbSend.gain.value = 0.22;
 
       reverbSend.connect(delay);
       delay.connect(damp);
@@ -127,7 +137,12 @@ class ProceduralSoundEngine implements ISoundEngine {
     return buffer;
   }
 
-  private tryPlayOverride(key: AudioAssetKey, playbackRate = 1.0, gainLevel = 1.0): boolean {
+  private tryPlayOverride(
+    key: AudioAssetKey,
+    playbackRate = 1.0,
+    gainLevel = 1.0,
+    sendReverb = false,
+  ): boolean {
     const path = getOptionalAudioPath(key);
     if (!path) return false;
     const ctx = this.ensureContext();
@@ -142,6 +157,9 @@ class ProceduralSoundEngine implements ISoundEngine {
       g.gain.value = gainLevel;
       src.connect(g);
       g.connect(this.masterGain);
+      if (sendReverb && this.reverbSend) {
+        g.connect(this.reverbSend);
+      }
       src.start();
       return true;
     }
@@ -458,47 +476,156 @@ class ProceduralSoundEngine implements ISoundEngine {
   }
 
   playTearPop(): void {
-    if (this.tryPlayOverride('pack_tear_pop', 1.0, 0.95)) return;
-    // Crisp wrapper separation pop + airy card-slide release
+    this.tryPlayOverride('pack_tear_pop', 1.0, 1.3, true);
+    // Punchy bass pressure-pop + crisp foil release + warm anticipation shimmer
     this.playTone({
       type: 'sine',
-      freqStart: 240,
-      freqEnd: 74,
-      duration: 0.14,
-      attack: 0.003,
-      gainPeak: 0.24,
+      freqStart: 220,
+      freqEnd: 62,
+      duration: 0.18,
+      attack: 0.002,
+      gainPeak: 0.34,
       reverb: true,
     });
     this.playNoiseBurst({
-      duration: 0.16,
+      duration: 0.18,
       filterType: 'bandpass',
-      freqStart: 3600,
+      freqStart: 3800,
       freqEnd: 1100,
-      q: 1.1,
-      gainPeak: 0.22,
+      q: 1.0,
+      gainPeak: 0.25,
       reverb: true,
     });
     this.playNoiseBurst({
-      duration: 0.22,
+      duration: 0.24,
       filterType: 'bandpass',
-      freqStart: 900,
-      freqEnd: 1650,
+      freqStart: 950,
+      freqEnd: 1750,
       q: 1.8,
-      gainPeak: 0.09,
-      delay: 0.06,
+      gainPeak: 0.11,
+      delay: 0.05,
+    });
+    [440.0, 587.33].forEach((freq, i) => {
+      this.playTone({
+        type: 'triangle',
+        freqStart: freq,
+        duration: 0.42,
+        attack: 0.012,
+        gainPeak: 0.065,
+        delay: 0.04 + i * 0.065,
+        reverb: true,
+      });
     });
   }
 
   playCardSlide(): void {
-    if (this.tryPlayOverride('card_slide', 0.96 + Math.random() * 0.08, 0.65)) return;
+    if (this.tryPlayOverride('card_slide', 0.96 + Math.random() * 0.08, 0.72)) return;
     this.playNoiseBurst({
       duration: 0.14,
       filterType: 'bandpass',
       freqStart: 1200,
       freqEnd: 2050,
       q: 2.1,
-      gainPeak: 0.085,
+      gainPeak: 0.095,
     });
+  }
+
+  playCardFlipLaunch(tier: EscalationTier): void {
+    this.tryPlayOverride('card_slide', 0.98 + Math.random() * 0.08, 1.2);
+    // Snappy upward air-whip whoosh building into the flip arc
+    this.playNoiseBurst({
+      duration: 0.13,
+      filterType: 'bandpass',
+      freqStart: 900,
+      freqEnd: 2600,
+      q: 1.4,
+      gainPeak: 0.13,
+      reverb: tier !== 'common',
+    });
+
+    if (tier === 'uncommon') {
+      this.playTone({
+        type: 'sine',
+        freqStart: 587.33,
+        freqEnd: 880.0,
+        duration: 0.24,
+        attack: 0.015,
+        gainPeak: 0.075,
+        reverb: true,
+      });
+      return;
+    }
+
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+    const now = ctx.currentTime;
+
+    if (tier === 'rare') {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(380, now);
+      filter.frequency.exponentialRampToValueAtTime(2200, now + 0.36);
+      filter.Q.value = 1.6;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.11, now + 0.09);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      if (this.reverbSend) gain.connect(this.reverbSend);
+
+      [293.66, 440.0].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.03, now + 0.38);
+        osc.connect(filter);
+        osc.start(now);
+        osc.stop(now + 0.44);
+      });
+    } else if (tier === 'mythic_bonus') {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(300, now);
+      filter.frequency.exponentialRampToValueAtTime(2800, now + 0.48);
+      filter.Q.value = 2.0;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.14, now + 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.56);
+
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      if (this.reverbSend) gain.connect(this.reverbSend);
+
+      [146.83, 220.0, 293.66].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        osc.type = idx === 0 ? 'sawtooth' : 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.04, now + 0.5);
+        const og = ctx.createGain();
+        og.gain.value = idx === 0 ? 0.38 : 0.32;
+        osc.connect(og);
+        og.connect(filter);
+        osc.start(now);
+        osc.stop(now + 0.58);
+      });
+
+      [880.0, 1174.66].forEach((freq, i) => {
+        this.playTone({
+          type: 'sine',
+          freqStart: freq,
+          duration: 0.44,
+          attack: 0.014,
+          gainPeak: 0.065,
+          delay: 0.06 + i * 0.08,
+          reverb: true,
+        });
+      });
+    }
   }
 
   playCardSnapBack(): void {
@@ -620,91 +747,138 @@ class ProceduralSoundEngine implements ISoundEngine {
 
   playCardKerplunk(tier: EscalationTier): void {
     const isHeavy = tier === 'rare' || tier === 'mythic_bonus';
-    this.tryPlayOverride(isHeavy ? 'card_kerplunk_heavy' : 'card_kerplunk_light', 1.0, 0.9);
+    const foleyKey = isHeavy ? 'card_kerplunk_heavy' : 'card_kerplunk_light';
+    const foleyGain =
+      tier === 'common' ? 1.15 : tier === 'uncommon' ? 1.22 : tier === 'rare' ? 1.35 : 1.45;
+    this.tryPlayOverride(foleyKey, 1.0, foleyGain, isHeavy);
 
-    // Weighted tabletop thud (pitch-enveloped sine + woody noise transient)
+    // Weighted tabletop thump layered underneath Foley for phone-speaker punch
     const startHz =
-      tier === 'common' ? 128 : tier === 'uncommon' ? 118 : tier === 'rare' ? 108 : 94;
+      tier === 'common' ? 155 : tier === 'uncommon' ? 136 : tier === 'rare' ? 118 : 108;
     const endHz =
-      tier === 'common' ? 44 : tier === 'uncommon' ? 39 : tier === 'rare' ? 34 : 28;
+      tier === 'common' ? 48 : tier === 'uncommon' ? 42 : tier === 'rare' ? 34 : 26;
     const thudGain =
-      tier === 'common' ? 0.24 : tier === 'uncommon' ? 0.3 : tier === 'rare' ? 0.38 : 0.44;
+      tier === 'common' ? 0.34 : tier === 'uncommon' ? 0.4 : tier === 'rare' ? 0.54 : 0.64;
     const thudDur =
-      tier === 'common' ? 0.13 : tier === 'uncommon' ? 0.16 : tier === 'rare' ? 0.23 : 0.32;
+      tier === 'common' ? 0.14 : tier === 'uncommon' ? 0.18 : tier === 'rare' ? 0.26 : 0.36;
 
     this.playTone({
       type: 'sine',
       freqStart: startHz,
       freqEnd: endHz,
       duration: thudDur,
-      attack: 0.003,
+      attack: 0.002,
       gainPeak: thudGain,
       reverb: isHeavy,
     });
 
+    // Woody transient snap (extra upper-mid crack on rare/mythic pulls)
     this.playNoiseBurst({
-      duration: isHeavy ? 0.12 : 0.075,
+      duration:
+        tier === 'common' ? 0.065 : tier === 'uncommon' ? 0.08 : tier === 'rare' ? 0.11 : 0.13,
       filterType: 'bandpass',
-      freqStart: isHeavy ? 640 : 880,
-      freqEnd: 260,
-      q: 1.4,
-      gainPeak: isHeavy ? 0.2 : 0.14,
+      freqStart:
+        tier === 'common' ? 980 : tier === 'uncommon' ? 920 : tier === 'rare' ? 760 : 1400,
+      freqEnd:
+        tier === 'common' ? 340 : tier === 'uncommon' ? 310 : tier === 'rare' ? 260 : 420,
+      q: tier === 'common' ? 1.8 : tier === 'uncommon' ? 1.6 : tier === 'rare' ? 1.4 : 1.3,
+      gainPeak:
+        tier === 'common' ? 0.16 : tier === 'uncommon' ? 0.2 : tier === 'rare' ? 0.26 : 0.3,
       reverb: true,
     });
 
-    // Tier-scaled alchemy bell/harp stings
+    // Tier-scaled alchemy fanfares layered WITH Foley stings for fuller excitement
     if (tier === 'uncommon') {
-      if (!this.tryPlayOverride('sting_uncommon', 1.0, 0.8)) {
-        [587.33, 880.0].forEach((freq, i) => {
-          this.playTone({
-            type: 'triangle',
-            freqStart: freq,
-            duration: 0.48,
-            attack: 0.012,
-            gainPeak: 0.085,
-            delay: 0.025 + i * 0.06,
-            reverb: true,
-          });
-        });
-      }
-    } else if (tier === 'rare') {
-      if (!this.tryPlayOverride('sting_rare', 1.0, 0.85)) {
-        [293.66, 440.0, 587.33, 739.99].forEach((freq, i) => {
-          this.playTone({
-            type: i === 0 ? 'triangle' : 'sine',
-            freqStart: freq,
-            duration: 0.78,
-            attack: 0.014,
-            gainPeak: i === 0 ? 0.1 : 0.095,
-            delay: 0.015 + i * 0.065,
-            reverb: true,
-          });
-        });
-      }
-    } else if (tier === 'mythic_bonus') {
-      if (!this.tryPlayOverride('sting_mythic', 1.0, 0.95)) {
-        // Warm sub-bass brass swell + triumphant D-major alchemy arpeggio
+      this.tryPlayOverride('sting_uncommon', 1.0, 1.15, true);
+      [587.33, 880.0, 1174.66].forEach((freq, i) => {
         this.playTone({
-          type: 'triangle',
-          freqStart: 146.83,
-          freqEnd: 146.83,
-          duration: 1.25,
-          attack: 0.03,
-          gainPeak: 0.14,
+          type: i === 0 ? 'triangle' : 'sine',
+          freqStart: freq,
+          duration: 0.56,
+          attack: 0.01,
+          gainPeak: i === 2 ? 0.08 : 0.105,
+          delay: 0.02 + i * 0.045,
           reverb: true,
         });
-        [293.66, 369.99, 440.0, 587.33, 739.99, 880.0, 1174.66].forEach((freq, i) => {
-          this.playTone({
-            type: i < 3 ? 'triangle' : 'sine',
-            freqStart: freq,
-            duration: 1.15 - i * 0.06,
-            attack: 0.012,
-            gainPeak: i === 6 ? 0.075 : 0.1,
-            delay: 0.015 + i * 0.055,
-            reverb: true,
+      });
+    } else if (tier === 'rare') {
+      this.tryPlayOverride('sting_rare', 1.0, 1.25, true);
+      // Warm low-mid brass fifth foundation
+      [146.83, 220.0].forEach((freq, i) => {
+        this.playTone({
+          type: 'triangle',
+          freqStart: freq,
+          duration: 0.85,
+          attack: 0.022,
+          gainPeak: i === 0 ? 0.16 : 0.12,
+          reverb: true,
+        });
+      });
+      // Radiant golden harp arpeggio
+      [293.66, 369.99, 440.0, 587.33, 739.99, 880.0].forEach((freq, i) => {
+        this.playTone({
+          type: i < 2 ? 'triangle' : 'sine',
+          freqStart: freq,
+          duration: 0.92 - i * 0.05,
+          attack: 0.01,
+          gainPeak: i === 5 ? 0.09 : 0.11,
+          delay: 0.015 + i * 0.048,
+          reverb: true,
+        });
+      });
+    } else if (tier === 'mythic_bonus') {
+      this.tryPlayOverride('sting_mythic', 1.0, 1.35, true);
+
+      // Majestic tavern-brass chorus swell (detuned sawtooth + triangle pairs)
+      const ctx = this.ensureContext();
+      if (ctx && this.masterGain) {
+        const now = ctx.currentTime;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(420, now);
+        filter.frequency.exponentialRampToValueAtTime(2600, now + 0.55);
+        filter.frequency.setTargetAtTime(1600, now + 0.65, 0.28);
+        filter.Q.value = 1.5;
+
+        const brassGain = ctx.createGain();
+        brassGain.gain.setValueAtTime(0.0001, now);
+        brassGain.gain.linearRampToValueAtTime(0.18, now + 0.09);
+        brassGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+
+        filter.connect(brassGain);
+        brassGain.connect(this.masterGain);
+        if (this.reverbSend) {
+          brassGain.connect(this.reverbSend);
+        }
+
+        [146.83, 220.0, 293.66, 369.99].forEach((freq, idx) => {
+          ([-4.5, 4.5] as const).forEach((detuneCents, pairIdx) => {
+            const osc = ctx.createOscillator();
+            osc.type = pairIdx === 0 ? 'sawtooth' : 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            osc.detune.setValueAtTime(detuneCents, now);
+            const oscGain = ctx.createGain();
+            oscGain.gain.value = (idx === 0 ? 0.22 : 0.16) * (pairIdx === 0 ? 0.65 : 1.0);
+            osc.connect(oscGain);
+            oscGain.connect(filter);
+            osc.start(now);
+            osc.stop(now + 1.4);
           });
         });
       }
+
+      // Cascading gilded shimmer bells
+      [587.33, 739.99, 880.0, 1174.66, 1479.98].forEach((freq, i) => {
+        this.playTone({
+          type: i < 2 ? 'triangle' : 'sine',
+          freqStart: freq,
+          duration: 1.25 - i * 0.06,
+          attack: 0.01,
+          gainPeak: i === 4 ? 0.09 : 0.115,
+          delay: 0.02 + i * 0.045,
+          reverb: true,
+        });
+      });
     }
   }
 

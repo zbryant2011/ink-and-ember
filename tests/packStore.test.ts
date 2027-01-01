@@ -63,11 +63,13 @@ describe('packStore deterministic FSM', () => {
     expect(usePackStore.getState().commitCardFlip(cards[1].instanceId)).toBe(false);
     expect(usePackStore.getState().markCardLanded(cards[0].instanceId)).toBe(false);
 
-    // Flip all cards in exact order
+    // Flip all cards in exact order; doubleHitRevealed turns true exactly when the shuffled double_hit flips
+    const doubleHitIdx = cards.findIndex((c) => c.slotRole === 'double_hit');
+    expect(doubleHitIdx).toBeGreaterThanOrEqual(0);
     cards.forEach((card, idx) => {
       expect(usePackStore.getState().commitCardFlip(card.instanceId)).toBe(true);
       expect(usePackStore.getState().commitCardFlip(card.instanceId)).toBe(false);
-      if (idx === 7) {
+      if (idx >= doubleHitIdx) {
         expect(usePackStore.getState().doubleHitRevealed).toBe(true);
       } else {
         expect(usePackStore.getState().doubleHitRevealed).toBe(false);
@@ -76,8 +78,8 @@ describe('packStore deterministic FSM', () => {
     });
 
     expect(usePackStore.getState().phase).toBe('PACK_SUMMARY');
-    expect(usePackStore.getState().setInspectedCard(cards[7].instanceId)).toBe(true);
-    expect(usePackStore.getState().inspectedCardId).toBe(cards[7].instanceId);
+    expect(usePackStore.getState().setInspectedCard(cards[doubleHitIdx].instanceId)).toBe(true);
+    expect(usePackStore.getState().inspectedCardId).toBe(cards[doubleHitIdx].instanceId);
     expect(usePackStore.getState().setInspectedCard('non-existent')).toBe(false);
     expect(usePackStore.getState().setInspectedCard(null)).toBe(true);
   });
@@ -130,7 +132,8 @@ describe('packStore deterministic FSM', () => {
 
     usePackStore.getState().commitPackToCenter(rng);
     expect(usePackStore.getState().debugOverride).toBe('grimoire_showcase');
-    expect(usePackStore.getState().activeCards[6].frameTreatment).toBe('showcase');
+    const bonusCard = usePackStore.getState().activeCards.find((c) => c.slotRole === 'bonus');
+    expect(bonusCard?.frameTreatment).toBe('showcase');
   });
 
   it('toggles hasEnteredTavern cleanly without altering the active FSM phase', () => {

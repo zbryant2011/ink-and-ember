@@ -30,7 +30,8 @@ export interface CardDefinition {
 export interface PackCardInstance {
   instanceId: string;
   card: CardDefinition;
-  slotIndex: number; // 0 = top of face-down stack ... last = bottom climax
+  slotIndex: number; // 0 = top of face-down stack (shuffled flip order) ... last = bottom
+  spreadIndex: number; // Designated 0..7 slot in the 2-row tavern spread (keeps heroes in bottom row)
   slotRole: SlotRole;
   frameTreatment: CardFrameTreatment;
   isGildedFoil: boolean;
