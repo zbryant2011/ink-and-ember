@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { preloadCardArtForPack } from '../assets/assetLoader';
 import { generatePack } from '../data/mockSet';
 import type { DebugPackOverride, PackCardInstance } from '../data/types';
 import { DEFAULT_TUNING, type TuningConfig } from './tuningConfig';
@@ -16,6 +17,7 @@ export type PackPhase =
 export const PACKS_PER_BOX = 8;
 
 export interface PackStoreState {
+  hasEnteredTavern: boolean;
   phase: PackPhase;
   previousPhaseBeforeDrag: 'STACK_READY' | 'PACK_SUMMARY';
   boxId: number;
@@ -33,6 +35,10 @@ export interface PackStoreState {
   tuning: TuningConfig;
   debugOverride: DebugPackOverride;
   stickyOverride: boolean;
+
+  // Tavern entry screen navigation
+  enterTavern: () => void;
+  returnToEntry: () => void;
 
   // Deterministic FSM transitions
   openBox: () => boolean;
@@ -56,6 +62,7 @@ export interface PackStoreState {
 }
 
 export const usePackStore = create<PackStoreState>((set, get) => ({
+  hasEnteredTavern: false,
   phase: 'BOX_IDLE',
   previousPhaseBeforeDrag: 'STACK_READY',
   boxId: 1,
@@ -73,6 +80,10 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
   tuning: { ...DEFAULT_TUNING },
   debugOverride: 'none',
   stickyOverride: false,
+
+  enterTavern: () => set({ hasEnteredTavern: true }),
+
+  returnToEntry: () => set({ hasEnteredTavern: false, inspectedCardId: null }),
 
   openBox: () => {
     if (get().phase !== 'BOX_IDLE') return false;
@@ -127,6 +138,7 @@ export const usePackStore = create<PackStoreState>((set, get) => ({
       rng,
       doubleHitChance: state.tuning.doubleHitChance,
     });
+    preloadCardArtForPack(nextCards);
 
     const hasCardsToSweep = state.activeCards.length > 0;
     set({

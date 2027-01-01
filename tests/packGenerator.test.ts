@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ASSET_MANIFEST } from '../src/assets/assetManifest';
 import { generatePack, MOCK_SET } from '../src/data/mockSet';
 import { getCardEscalationTier } from '../src/data/types';
 
@@ -13,18 +14,31 @@ function createSeededRng(seed: number): () => number {
 }
 
 describe('MOCK_SET integrity', () => {
-  it('contains 12 unique cards with expected rarity counts', () => {
-    expect(MOCK_SET).toHaveLength(12);
+  it('contains 30 unique Set 01 cards with expected rarity counts and alt-art mappings', () => {
+    expect(MOCK_SET).toHaveLength(30);
     const ids = new Set(MOCK_SET.map((c) => c.id));
-    expect(ids.size).toBe(12);
+    expect(ids.size).toBe(30);
 
     const artIds = new Set(MOCK_SET.map((c) => c.artId));
-    expect(artIds.size).toBe(12);
+    expect(artIds.size).toBe(30);
+    for (const card of MOCK_SET) {
+      expect(card.artId in ASSET_MANIFEST.textures, `Missing manifest key ${card.artId}`).toBe(true);
+    }
 
-    expect(MOCK_SET.filter((c) => c.rarity === 'common')).toHaveLength(4);
-    expect(MOCK_SET.filter((c) => c.rarity === 'uncommon')).toHaveLength(4);
-    expect(MOCK_SET.filter((c) => c.rarity === 'rare')).toHaveLength(2);
-    expect(MOCK_SET.filter((c) => c.rarity === 'mythic')).toHaveLength(2);
+    expect(MOCK_SET.filter((c) => c.rarity === 'common')).toHaveLength(12);
+    expect(MOCK_SET.filter((c) => c.rarity === 'uncommon')).toHaveLength(9);
+    expect(MOCK_SET.filter((c) => c.rarity === 'rare')).toHaveLength(6);
+    expect(MOCK_SET.filter((c) => c.rarity === 'mythic')).toHaveLength(3);
+
+    const highRarity = MOCK_SET.filter((c) => c.rarity === 'rare' || c.rarity === 'mythic');
+    expect(highRarity).toHaveLength(9);
+    const altIds = new Set<string>();
+    for (const card of highRarity) {
+      expect(card.altArtId, `Missing altArtId on ${card.id}`).toBeTruthy();
+      expect(card.altArtId! in ASSET_MANIFEST.textures, `Missing manifest key ${card.altArtId}`).toBe(true);
+      altIds.add(card.altArtId!);
+    }
+    expect(altIds.size).toBe(9);
   });
 });
 

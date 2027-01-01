@@ -74,13 +74,19 @@ const FRAG = /* glsl */ `
   void main() {
     vec4 texel = texture2D(uMap, vUv);
 
-    // Sample procedural crinkle height for subtle tangent-like normal perturbation
+    // Support both RGB tangent-space normal map (Phase 2) and grayscale height map (greybox)
     vec2 cUv = vUv * vec2(2.6, 4.2);
+    vec4 cTex = texture2D(uCrinkleMap, cUv);
+    float isNormalMap = step(0.18, cTex.b - cTex.r);
+
+    vec3 tangentBump = vec3((cTex.r * 2.0 - 1.0) * 1.4, (cTex.g * 2.0 - 1.0) * 1.4, 0.0);
     float eps = 0.008;
-    float hC = texture2D(uCrinkleMap, cUv).r;
+    float hC = cTex.r;
     float hX = texture2D(uCrinkleMap, cUv + vec2(eps, 0.0)).r;
     float hY = texture2D(uCrinkleMap, cUv + vec2(0.0, eps)).r;
-    vec3 crinkleBump = vec3((hC - hX) * 4.5, (hC - hY) * 4.5, 0.0);
+    vec3 heightBump = vec3((hC - hX) * 4.5, (hC - hY) * 4.5, 0.0);
+
+    vec3 crinkleBump = mix(heightBump, tangentBump, isNormalMap);
 
     vec3 N = normalize(vNormalWorld + crinkleBump * 0.28);
     vec3 V = normalize(vViewDir);
@@ -89,7 +95,7 @@ const FRAG = /* glsl */ `
 
     float diffKey = max(dot(N, Lkey), 0.0);
     float diffFill = max(dot(N, Lfill), 0.0);
-    vec3 lightCol = vec3(0.32, 0.28, 0.24) + diffKey * vec3(1.02, 0.90, 0.74) * 0.85 + diffFill * vec3(0.58, 0.68, 0.78) * 0.34;
+    vec3 lightCol = vec3(0.44, 0.39, 0.33) + diffKey * vec3(1.06, 0.96, 0.80) * 0.82 + diffFill * vec3(0.68, 0.78, 0.88) * 0.34;
 
     // Anisotropic warm gold-leaf sheen sweeping across embossed foil stock
     vec3 H = normalize(Lkey + V + vec3(uPointerTilt.x * 0.55, uPointerTilt.y * 0.45, 0.0));
@@ -100,8 +106,8 @@ const FRAG = /* glsl */ `
 
     vec3 goldLeaf = vec3(0.95, 0.78, 0.44);
     vec3 color = texel.rgb * lightCol;
-    color += goldLeaf * (spec * 0.45 + sheenBand * (0.14 + uHoverGlint * 0.32));
-    color += goldLeaf * rim * (0.18 + uHoverGlint * 0.28);
+    color += goldLeaf * (spec * 0.38 + sheenBand * (0.12 + uHoverGlint * 0.28));
+    color += goldLeaf * rim * (0.16 + uHoverGlint * 0.24);
 
     // Subtle warm pulse inviting pointer to top pull-tab on tear strip
     if (uIsTearStrip > 0.5) {

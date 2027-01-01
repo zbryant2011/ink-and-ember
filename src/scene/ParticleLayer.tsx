@@ -146,7 +146,7 @@ function makeSoftDotTexture(kind: 'dust' | 'spark' | 'ray'): THREE.CanvasTexture
       ? 'vfx_dust_puff'
       : kind === 'spark'
         ? 'vfx_ember_spark'
-        : 'vfx_gilded_ray';
+        : 'vfx_sun_ray';
 
   const redraw = () => {
     ctx.clearRect(0, 0, size, size);

@@ -22,6 +22,7 @@ import { emitDustRing, emitTearBurst } from './ParticleLayer';
 
 const STRIP_WIDTH = 0.25;
 const BODY_WIDTH = PACK_DIMS.width - STRIP_WIDTH;
+const STRIP_REST_X = BODY_WIDTH / 2 - 0.052;
 
 export function ActivePack() {
   const phase = usePackStore((s) => s.phase);
@@ -128,7 +129,7 @@ export function ActivePack() {
       bodyMeshRef.current.rotation.set(0, 0, 0);
     }
     if (stripMeshRef.current) {
-      stripMeshRef.current.position.set(BODY_WIDTH / 2, 0, 0.032);
+      stripMeshRef.current.position.set(STRIP_REST_X, 0, 0.036);
       stripMeshRef.current.rotation.set(0, 0, 0);
     }
     if (innerCardsRef.current) {
@@ -272,9 +273,9 @@ export function ActivePack() {
       const easeOut = 1 - Math.pow(1 - e, 3);
 
       if (stripMeshRef.current) {
-        stripMeshRef.current.position.x = BODY_WIDTH / 2 + easeOut * 4.2;
+        stripMeshRef.current.position.x = STRIP_REST_X + easeOut * 4.2;
         stripMeshRef.current.position.y = -easeOut * 1.4;
-        stripMeshRef.current.position.z = 0.03 + easeOut * 0.9;
+        stripMeshRef.current.position.z = 0.036 + easeOut * 0.9;
         stripMeshRef.current.rotation.z = -easeOut * 1.35;
         stripMeshRef.current.rotation.y = easeOut * 0.9;
         stripMat.uniforms.uOpacity.value = Math.max(0, 1 - e * 1.45);
@@ -349,7 +350,8 @@ export function ActivePack() {
       if (st.targetProgress < 0.05) localResist *= 1.35;
       else if (st.targetProgress > 0.78 && st.targetProgress < 0.86) localResist *= 1.45;
 
-      const deltaT = (dyPx / 235) / localResist;
+      const tearSpanPx = Math.min(235, Math.max(125, window.innerHeight * 0.46));
+      const deltaT = (dyPx / tearSpanPx) / localResist;
       st.targetProgress = Math.min(1, st.targetProgress + deltaT);
       st.dragVelocity = deltaT / dtSec;
 
@@ -418,7 +420,7 @@ export function ActivePack() {
       {/* Detachable vertical right-edge tear strip with vertex curl */}
       <mesh
         ref={stripMeshRef}
-        position={[BODY_WIDTH / 2, 0, 0.032]}
+        position={[STRIP_REST_X, 0, 0.036]}
         material={stripMat}
         castShadow
         onPointerOver={(e) => {
@@ -434,7 +436,7 @@ export function ActivePack() {
       {/* Generous invisible hitbox along the right seam so grabbing feels effortless */}
       {!exiting && (
         <mesh
-          position={[BODY_WIDTH / 2 + 0.08, 0, 0.09]}
+          position={[STRIP_REST_X + 0.08, 0, 0.09]}
           onPointerOver={(e) => {
             e.stopPropagation();
             setStripHovered(true);

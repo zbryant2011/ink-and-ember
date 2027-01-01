@@ -20,7 +20,8 @@ export interface CardDefinition {
   rarity: Rarity;
   rulesText: string; // Short 1-2 line evocative effect
   flavorText: string; // Italicized tavern/library lore
-  artId: string; // Maps to assetManifest (procedural glyph in Phase 1, PNG in Phase 2)
+  artId: string; // Maps to assetManifest (procedural glyph in Phase 1, PNG/WebP in Phase 2)
+  altArtId?: string; // Optional dedicated alt-art painting for Borderless / Showcase pulls
   paletteAccent: string; // Hex accent for greybox emblem & subtle card glow
   supportsShowcase?: boolean;
   supportsBorderless?: boolean;

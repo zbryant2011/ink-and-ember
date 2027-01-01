@@ -29,10 +29,10 @@ export function TableStage() {
   const dropRingMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const rimLightRef = useRef<THREE.PointLight>(null);
 
-  const baseCamPos = useRef(new THREE.Vector3(0, 11.18, 5.23));
+  const baseCamPos = useRef(new THREE.Vector3(0, 15.2, 7.6));
   const camTargetPos = useRef(new THREE.Vector3(0, 11.18, 5.23));
   const camTargetLook = useRef(new THREE.Vector3(0, 0.08, 0.05));
-  const currentLook = useRef(new THREE.Vector3(0, 0.08, 0.05));
+  const currentLook = useRef(new THREE.Vector3(0, 0.35, -0.4));
   const outPos = useRef(new THREE.Vector3());
   const outLook = useRef(new THREE.Vector3());
   const shakeScratch = useRef(createTraumaShakeScratch());
@@ -43,16 +43,21 @@ export function TableStage() {
     clockRef.current += dt;
     const t = clockRef.current;
 
-    const { tuning, phase: curPhase, inspectedCardId: curInspect } = usePackStore.getState();
+    const {
+      hasEnteredTavern,
+      tuning,
+      phase: curPhase,
+      inspectedCardId: curInspect,
+    } = usePackStore.getState();
     const pitchRad = THREE.MathUtils.degToRad(Math.max(8, Math.min(50, tuning.cameraPitchDeg)));
 
     // Camera distance & focus targets matching Stage 1..5 dynamic zoom
-    let dist = 12.25;
+    let dist = hasEnteredTavern ? 12.25 : 16.4;
     let lookX = 0.0;
-    let lookY = 0.08;
-    let lookZ = 0.05;
+    let lookY = hasEnteredTavern ? 0.08 : 0.35;
+    let lookZ = hasEnteredTavern ? 0.05 : -0.4;
 
-    if (tuning.dynamicZoom) {
+    if (hasEnteredTavern && tuning.dynamicZoom) {
       if (curPhase === 'PACK_TEARING') {
         dist = 9.05;
         lookX = 0.0;
@@ -106,7 +111,7 @@ export function TableStage() {
       camera.lookAt(currentLook.current);
     }
 
-    // Subtle candlelit rim breathing
+    // Subtle sunlit hearth rim breathing
     if (rimLightRef.current) {
       rimLightRef.current.intensity = 10.5 + Math.sin(t * 2.1) * 0.8 + Math.sin(t * 5.7) * 0.35;
     }
@@ -131,15 +136,15 @@ export function TableStage() {
 
   return (
     <group>
-      <color attach="background" args={['#140E0A']} />
-      <fog attach="fog" args={['#140E0A', 18, 34]} />
+      <color attach="background" args={['#2B1D12']} />
+      <fog attach="fog" args={['#2B1D12', 21, 38]} />
 
-      {/* Warm Cozy Tabletop Alchemy Lighting */}
-      <hemisphereLight args={['#F6DEC0', '#231712', 0.62]} />
+      {/* Bright Sunlit Craft-Guild Tavern Lighting */}
+      <hemisphereLight args={['#FFF3DC', '#6B4A2E', 0.92]} />
       <directionalLight
         position={[5.5, 11.5, 4.8]}
-        intensity={2.15}
-        color="#FFE6C4"
+        intensity={2.35}
+        color="#FFF0D4"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-12}
@@ -151,7 +156,7 @@ export function TableStage() {
         shadow-bias={-0.0004}
         shadow-normalBias={0.025}
       />
-      <directionalLight position={[-7.5, 6.5, -3.5]} intensity={0.68} color="#9BB6C9" />
+      <directionalLight position={[-7.5, 6.5, -3.5]} intensity={0.78} color="#BBD7EA" />
       <pointLight
         ref={rimLightRef}
         position={[1.5, 4.2, -3.8]}
@@ -161,7 +166,7 @@ export function TableStage() {
         color="#F0B168"
       />
 
-      {/* Oiled walnut tabletop perimeter */}
+      {/* Continuous honey-oak tabletop perimeter (seamless on ultra-wide landscape phones) */}
       <mesh
         position={[0, -0.24, 0]}
         receiveShadow
@@ -172,16 +177,16 @@ export function TableStage() {
           }
         }}
       >
-        <boxGeometry args={[26, 0.42, 16]} />
+        <boxGeometry args={[30, 0.42, 18]} />
         <meshStandardMaterial
           map={walnutTex}
-          roughness={0.58}
-          metalness={0.06}
-          color="#D5C0AA"
+          roughness={0.62}
+          metalness={0.04}
+          color="#D4A97E"
         />
       </mesh>
 
-      {/* Recessed woven leather & linen playmat */}
+      {/* Painted sunlit honey-oak & sage-linen playmat surface */}
       <mesh
         position={[0, 0, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
@@ -197,24 +202,11 @@ export function TableStage() {
         <meshStandardMaterial
           map={playmat.color}
           bumpMap={playmat.bump}
-          bumpScale={0.018}
-          roughness={0.88}
-          metalness={0.04}
+          bumpScale={0.014}
+          roughness={0.86}
+          metalness={0.03}
         />
       </mesh>
-
-      {/* Brass perimeter inlay trim around playmat */}
-      {[
-        { pos: [0, 0.006, -4.19] as [number, number, number], size: [14.92, 0.016, 0.07] as [number, number, number] },
-        { pos: [0, 0.006, 4.19] as [number, number, number], size: [14.92, 0.016, 0.07] as [number, number, number] },
-        { pos: [-7.43, 0.006, 0] as [number, number, number], size: [0.07, 0.016, 8.45] as [number, number, number] },
-        { pos: [7.43, 0.006, 0] as [number, number, number], size: [0.07, 0.016, 8.45] as [number, number, number] },
-      ].map((rail, i) => (
-        <mesh key={i} position={rail.pos} receiveShadow>
-          <boxGeometry args={rail.size} />
-          <meshStandardMaterial color="#B98E4B" roughness={0.34} metalness={0.82} />
-        </mesh>
-      ))}
 
       {/* Subtle upper-right corner pack tray plate */}
       <mesh

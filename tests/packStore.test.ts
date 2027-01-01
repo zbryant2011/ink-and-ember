@@ -132,4 +132,22 @@ describe('packStore deterministic FSM', () => {
     expect(usePackStore.getState().debugOverride).toBe('grimoire_showcase');
     expect(usePackStore.getState().activeCards[6].frameTreatment).toBe('showcase');
   });
+
+  it('toggles hasEnteredTavern cleanly without altering the active FSM phase', () => {
+    usePackStore.setState({ hasEnteredTavern: false });
+    expect(usePackStore.getState().hasEnteredTavern).toBe(false);
+    expect(usePackStore.getState().phase).toBe('BOX_IDLE');
+
+    usePackStore.getState().enterTavern();
+    expect(usePackStore.getState().hasEnteredTavern).toBe(true);
+    expect(usePackStore.getState().phase).toBe('BOX_IDLE');
+
+    usePackStore.getState().openBox();
+    usePackStore.getState().completeBoxOpening();
+    expect(usePackStore.getState().phase).toBe('STACK_READY');
+
+    usePackStore.getState().returnToEntry();
+    expect(usePackStore.getState().hasEnteredTavern).toBe(false);
+    expect(usePackStore.getState().phase).toBe('STACK_READY');
+  });
 });

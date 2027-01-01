@@ -519,10 +519,11 @@ export function CardMesh({
           lastMs = now;
 
           // Pull right or upward to peel corner & slow-roll card
+          const peekSpanPx = Math.min(195, Math.max(115, window.innerWidth * 0.22));
           const pullPx = Math.max(0, dx * 0.9 - dy * 0.65);
-          st.peekAngle = THREE.MathUtils.clamp((pullPx / 195) * MAX_PEEK_RAD, 0, MAX_PEEK_RAD);
+          st.peekAngle = THREE.MathUtils.clamp((pullPx / peekSpanPx) * MAX_PEEK_RAD, 0, MAX_PEEK_RAD);
           st.peekPitch = THREE.MathUtils.clamp(-dy / 160, -1, 1);
-          st.peekVel = (stepDx / 195) * MAX_PEEK_RAD / dtSec;
+          st.peekVel = (stepDx / peekSpanPx) * MAX_PEEK_RAD / dtSec;
         }
       };
 
