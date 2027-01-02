@@ -1,18 +1,23 @@
 import { type CSSProperties, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { resolveAssetUrl } from '../assets/assetManifest';
 import { soundEngine } from '../audio/soundEngine';
+import { CORE_BOX_ALL_NON_SET_CARDS } from '../data/coreBoxCards';
 import {
   GUILD_CIRCLES,
   getCardGuildCircle,
+  type CardDefinition,
+  type CardFrameTreatment,
   type GuildCircle,
 } from '../data/types';
 import {
   buildBinderSlots,
   getCollectionStats,
+  makeVariantKey,
   useCollectionStore,
   type BinderSlot,
   type BinderTab,
   type BinderViewMode,
+  type CollectedVariantEntry,
 } from '../state/collectionStore';
 import { usePackStore } from '../state/packStore';
 import { BinderCardCanvas } from './BinderCardCanvas';
@@ -27,6 +32,80 @@ const BINDER_TABS: Array<{ id: BinderTab; label: string; shortLabel: string; ton
   { id: 'mythic', label: 'Mythic', shortLabel: 'M', tone: 'mythic' },
   { id: 'special', label: 'Special', shortLabel: 'Alt', tone: 'special' },
 ];
+
+type BinderGalleryMode = BinderViewMode | 'corebox';
+
+function makeSyntheticVariant(
+  card: CardDefinition,
+  frameTreatment: CardFrameTreatment,
+  isGildedFoil: boolean,
+): CollectedVariantEntry {
+  return {
+    variantKey: makeVariantKey(card.id, frameTreatment, isGildedFoil),
+    cardId: card.id,
+    frameTreatment,
+    isGildedFoil,
+    count: 1,
+    firstPulledAt: 0,
+    lastPulledAt: 0,
+  };
+}
+
+function buildCoreBoxSlots(tab: BinderTab): BinderSlot[] {
+  const filtered = CORE_BOX_ALL_NON_SET_CARDS.filter((card) => {
+    if (tab === 'all') return true;
+    if (tab === 'special') return Boolean(card.altArtId || card.borderlessArtId || card.heroArtId);
+    return card.rarity === tab;
+  });
+
+  return filtered.map((card) => {
+    const ownedVariants: CollectedVariantEntry[] = [
+      makeSyntheticVariant(card, 'standard', false),
+      makeSyntheticVariant(card, 'standard', true),
+    ];
+    if (card.supportsBorderless) {
+      ownedVariants.push(
+        makeSyntheticVariant(card, 'borderless', false),
+        makeSyntheticVariant(card, 'borderless', true),
+      );
+    }
+    if (card.supportsShowcase) {
+      ownedVariants.push(
+        makeSyntheticVariant(card, 'showcase', false),
+        makeSyntheticVariant(card, 'showcase', true),
+      );
+    }
+    if (card.heroArtId) {
+      ownedVariants.push(
+        makeSyntheticVariant(card, 'hero', false),
+        makeSyntheticVariant(card, 'hero', true),
+      );
+    }
+    const defaultTreatment: CardFrameTreatment =
+      tab === 'special' && card.altArtId ? 'borderless' : 'standard';
+    const previewVariant =
+      ownedVariants.find(
+        (v) => v.frameTreatment === defaultTreatment && !v.isGildedFoil,
+      ) ?? ownedVariants[0];
+
+    return {
+      key: `corebox-${card.id}-${defaultTreatment}`,
+      kind: 'owned',
+      card,
+      variant: previewVariant,
+      summary: {
+        owned: true,
+        totalCount: 1,
+        ownedVariants,
+        bestVariant: previewVariant,
+        hasAltArt: Boolean(card.altArtId || card.borderlessArtId || card.heroArtId),
+        hasFoil: true,
+      },
+      isUnseen: false,
+      isSpecialChase: Boolean(card.altArtId || card.borderlessArtId || card.heroArtId),
+    };
+  });
+}
 
 interface BinderLayoutSpec {
   pagesPerSpread: 1 | 2;
@@ -253,7 +332,7 @@ interface PageSurfaceProps {
   rows: 2 | 3;
   pageNumber: number;
   totalPages: number;
-  viewMode: BinderViewMode;
+  viewMode: BinderGalleryMode;
   onCardClick: (slot: BinderSlot) => void;
   onEmptyClick: (slot: BinderSlot) => void;
   showCornerCurl?: 'left' | 'right' | null;
@@ -437,7 +516,7 @@ export function CollectionBinder() {
   const unseenCardIds = useCollectionStore((s) => s.unseenCardIds);
   const markCardSeen = useCollectionStore((s) => s.markCardSeen);
 
-  const [viewMode, setViewMode] = useState<BinderViewMode>('master');
+  const [viewMode, setViewMode] = useState<BinderGalleryMode>('master');
   const [activeTab, setActiveTab] = useState<BinderTab>('all');
   const [circleFilter, setCircleFilter] = useState<'all' | GuildCircle>('all');
   const [spreadIndex, setSpreadIndex] = useState(0);
@@ -480,13 +559,15 @@ export function CollectionBinder() {
 
   const allSlots = useMemo(
     () =>
-      buildBinderSlots({
-        variants,
-        unseenCardIds,
-        viewMode,
-        tab: activeTab,
-        circle: circleFilter,
-      }),
+      viewMode === 'corebox'
+        ? buildCoreBoxSlots(activeTab)
+        : buildBinderSlots({
+            variants,
+            unseenCardIds,
+            viewMode,
+            tab: activeTab,
+            circle: circleFilter,
+          }),
     [variants, unseenCardIds, viewMode, activeTab, circleFilter],
   );
 
@@ -592,7 +673,7 @@ export function CollectionBinder() {
     setInspectedKey(null);
   };
 
-  const handleViewModeChange = (mode: BinderViewMode) => {
+  const handleViewModeChange = (mode: BinderGalleryMode) => {
     if (mode === viewMode) return;
     soundEngine.unlock();
     soundEngine.playCardSlide();
@@ -605,7 +686,9 @@ export function CollectionBinder() {
   const handleOpenCard = (slot: BinderSlot) => {
     soundEngine.unlock();
     soundEngine.playSleevePull();
-    markCardSeen(slot.card.id);
+    if (viewMode !== 'corebox') {
+      markCardSeen(slot.card.id);
+    }
     setInspectedKey(slot.key);
   };
 
@@ -817,12 +900,23 @@ export function CollectionBinder() {
             >
               Owned Copies
             </button>
+            <button
+              id="btn-binder-mode-corebox"
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'corebox'}
+              className={`binder-mode-btn ${viewMode === 'corebox' ? 'is-active' : ''}`}
+              onClick={() => handleViewModeChange('corebox')}
+            >
+              Core Box
+            </button>
           </div>
 
           <select
             id="select-binder-circle"
             className="binder-circle-select"
             value={circleFilter}
+            disabled={viewMode === 'corebox'}
             aria-label="Filter by Circle or Faction"
             onChange={(e) => {
               setCircleFilter(e.target.value as 'all' | GuildCircle);
@@ -1151,7 +1245,9 @@ export function CollectionBinder() {
           slot={inspectedSlot}
           ownedSlots={ownedSlots}
           onSelectSlot={(nextSlot) => {
-            markCardSeen(nextSlot.card.id);
+            if (viewMode !== 'corebox') {
+              markCardSeen(nextSlot.card.id);
+            }
             setInspectedKey(nextSlot.key);
           }}
           onClose={() => {

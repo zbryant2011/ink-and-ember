@@ -1,7 +1,7 @@
 # Ink & Ember — Core Game Mechanics Specification (v0.1)
 
 > **Status:** Canonical v0.1 Core Gameplay Design Spec (Post-Grill Alignment)  
-> **Companion Specs:** [`docs/lore_bible.md`](./lore_bible.md) (v1.3 Narrative Canon) · [`docs/asset_plan.md`](./asset_plan.md) (v2 Dual-Medium Art Spec) · [`docs/implementation_plan.md`](./implementation_plan.md) (3D Pack Opener Vertical Slice)  
+> **Companion Specs:** [`docs/lore_bible.md`](./lore_bible.md) (v1.6 Narrative Canon) · [`docs/asset_plan.md`](./asset_plan.md) (v2 Dual-Medium Art Spec) · [`docs/implementation_plan.md`](./implementation_plan.md) (3D Pack Opener Vertical Slice)  
 > **Design Targets:** **2–4 Players** · **20–40 Minute Matches** (20–30m in 2p; 30–40m in 3–4p) · **Physical + Digital Parity** · **Core Set Box + Booster Chase Model**
 
 ---
@@ -93,7 +93,7 @@ flowchart TB
 - **The Six Frontier Domains + Neutral *(Full Spec: [`docs/domains_and_starter_decks.md`](./domains_and_starter_decks.md))*:**
   - **Your 2-Domain Deck Identity:** Your **Protagonist (`1 Domain`) + Home Hearth (`1 Domain`)** define the legal Domains for your **2 Tier-1 Foundations** and **40-card main deck** (plus **Neutral** cards, which make up `~25%` of a deck).
   - **The Six Domains:** **Bastion** *(civic architecture, guards & repair)* · **Crucible** *(forges, Kilnspire extraction, relics, Overbuild & siege)* · **Folio** *(Living Ink `[Ink X]`, scribes, optics & unwriting)* · **Horizon** *(wayfarers, gliders, freebooters, Bell-Court initiative & airborne tempo)* · **Wilds** *(herbalists, territorial fauna, frost & ecological guardians)* · **Mistveil** *(mist-craft, face-down `[Ward]` mastery, smuggling, redirection & Threshold Spirits)*.
-  - **Traits vs. Domains:** Guilds (`Emberwright`, `Scribe`, `Wayfarer`, etc.), species (`Shellfolk`, `Barkfolk`, `Cinderkin`, `Crowfolk`, `Silkmothfolk`), and creature lineages (`Tidebeast`, `Mistlure`, `Inkwrought`, `Emberbound`, `Remnant`, `Threshold`) remain narrative and synergy traits rather than deckbuilding restrictions.
+  - **Traits vs. Domains:** Guilds and craft circles (`Emberwright`, `Scribe`, `Wayfarer`, etc.) serve as societal narrative roles and world-building texture rather than hard mechanical card types or deckbuilding restrictions; species (`Shellfolk`, `Barkfolk`, `Cinderkin`, `Plumefolk`, `Silkmothfolk`, `Hornfolk`) and creature lineages (`Tidebeast`, `Mistlure`, `Seamstalker`, `Inkwrought`, `Emberbound`, `Remnant`, `Threshold`) remain narrative and synergy traits.
 
 ### 4.4 Starting Hand, Mulligan & 2–4p Turn-Order Balance
 - **Starting Hand:** Draw **5 cards** (adjusted by seat below).
@@ -216,7 +216,7 @@ Designed for across-the-table legibility in 4-player physical matches and clean 
   - *Battlefield Ability:* **Airborne**. Whenever Solenne attacks an enemy Landmark or Hearth, draw 1 card (then discard 1 card unless you spend `[Ink 1]` from any card you control).
 - **Home Hearth:** **The Hearth-Keep** *(Starting Stability: `24`)*
   - *Passive:* At Dawn, if you control an undamaged Landmark, Mend `1` on a friendly Character or Companion.
-- **Turn-0 Foundation 1:** **Cliffside Glider-Spar** *(Tier-1 Foundation · Durability `⛨ 3` · `✦ 0`)*
+- **Turn-0 Foundation 1:** **Cliffside Glider Spar** *(Tier-1 Foundation · Durability `⛨ 3` · `✦ 0`)*
   - *`[Action, Exhaust, 1 Ember]`:* Grant a friendly Unit **Airborne** until Dusk.
 - **Turn-0 Foundation 2:** **Bell-Court Scriptorium** *(Tier-1 Foundation · Durability `⛨ 4` · `✦ 1`)*
   - *Trigger:* Whenever you set a Ward Tactic or play a Moment, put `1 Ink counter` here. *`[Action, Exhaust, Ink 2]`:* Draw 1 card.
@@ -225,11 +225,11 @@ Designed for across-the-table legibility in 4-player physical matches and clean 
 - **Protagonist:** `033` **Kethra, Kilnspire Factor** *(Cost 4 · `⚔ 4` / `♥ 5` · `✦ 0`)*
   - *Haven Ability — `[Action, Exhaust]`:* Deal `1` damage to one of your own Landmarks to reduce the cost of the next Landmark or Relic you play this round by `1 Ember`.
   - *Battlefield Ability:* **Guard**. Whenever you **Overbuild** a Landmark, Kethra deals `2` damage to target enemy Unit or Landmark.
-- **Home Hearth:** **Kilnspire Crucible-Heart** *(Starting Stability: `22`)*
+- **Home Hearth:** **Kilnspire Crucible** *(Starting Stability: `22`)*
   - *Passive:* Whenever you Overbuild a Landmark, Repair `1` on this Hearth and draw 1 card (max once per round).
-- **Turn-0 Foundation 1:** **Open-Pit Slag Kiln** *(Tier-1 Foundation · Durability `⛨ 4` · `✦ 1`)*
+- **Turn-0 Foundation 1:** **Open Slag Kiln** *(Tier-1 Foundation · Durability `⛨ 4` · `✦ 1`)*
   - *Dawn:* Deal `1` damage to this Landmark; if it survives, your first Unit or Relic this round costs `1` less Ember *(min 1)*.
-- **Turn-0 Foundation 2:** **Iron-Stake Watchpost** *(Tier-1 Foundation · Durability `⛨ 4` · `✦ 0` · **Guard**)*
+- **Turn-0 Foundation 2:** **Terraced Watchpost** *(Tier-1 Foundation · Durability `⛨ 4` · `✦ 0` · **Guard**)*
   - *Passive:* **Guard** *(protects your Hearth and fragile districts from Turn 1 raiders until battered down)*.
 
 ---
