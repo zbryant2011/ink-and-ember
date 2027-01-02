@@ -11,6 +11,7 @@ interface PackHudProps {
   onToggleTuning: () => void;
   onReturnToEntry: () => void;
   onOpenCollection: () => void;
+  onOpenSandbox: () => void;
 }
 
 function formatTreatmentLabel(treatment: string, isFoil: boolean): string {
@@ -33,6 +34,7 @@ export function PackHud({
   onToggleTuning,
   onReturnToEntry,
   onOpenCollection,
+  onOpenSandbox,
 }: PackHudProps) {
   const phase = usePackStore((s) => s.phase);
   const totalPacksInBox = usePackStore((s) => s.totalPacksInBox);
@@ -124,6 +126,9 @@ export function PackHud({
       } else if (e.key === 'b' || e.key === 'B' || e.code === 'KeyB') {
         e.preventDefault();
         onOpenCollection();
+      } else if (e.key === 'g' || e.key === 'G' || e.code === 'KeyG') {
+        e.preventDefault();
+        onOpenSandbox();
       } else if (e.key === 't' || e.key === 'T' || e.code === 'KeyT') {
         e.preventDefault();
         onToggleTuning();
@@ -144,6 +149,7 @@ export function PackHud({
     isStandalone,
     navigateInspected,
     onOpenCollection,
+    onOpenSandbox,
     onToggleTuning,
     placeShowcasedCard,
     setInspectedCard,
@@ -354,6 +360,18 @@ export function PackHud({
                 </span>
               )}
               <span className="hud-keycap">B</span>
+            </button>
+
+            <button
+              id="btn-open-sandbox"
+              type="button"
+              className="hud-icon-btn"
+              onClick={onOpenSandbox}
+              aria-label="Open 2-4p Frontier Match Sandbox"
+              title="Open playable 2–4 player rules & pacing sandbox (G)"
+            >
+              <span>Match</span>
+              <span className="hud-keycap">G</span>
             </button>
 
             <button

@@ -7,6 +7,7 @@ import {
   usePwaInstallPrompt,
 } from '../pwa/displayManager';
 import { getCollectionStats, useCollectionStore } from '../state/collectionStore';
+import { useMatchStore } from '../state/matchStore';
 import { usePackStore } from '../state/packStore';
 
 const DUST_MOTES = Array.from({ length: 14 }, (_, i) => ({
@@ -25,6 +26,7 @@ interface EntryScreenProps {
 export function EntryScreen({ onEntered }: EntryScreenProps) {
   const enterTavern = usePackStore((s) => s.enterTavern);
   const openCollection = usePackStore((s) => s.openCollection);
+  const openSandbox = useMatchStore((s) => s.openSandbox);
   const muted = usePackStore((s) => s.tuning.muted);
   const masterVolume = usePackStore((s) => s.tuning.masterVolume);
   const updateTuning = usePackStore((s) => s.updateTuning);
@@ -248,6 +250,20 @@ export function EntryScreen({ onEntered }: EntryScreenProps) {
           {unseenCount > 0 && (
             <span className="entry-binder-dot" aria-label={`${unseenCount} new cards`} />
           )}
+        </button>
+
+        <button
+          id="btn-entry-sandbox"
+          type="button"
+          className="entry-binder-btn"
+          onClick={() => {
+            soundEngine.unlock();
+            soundEngine.stopAllLoops();
+            openSandbox();
+          }}
+        >
+          <span>Frontier Match Sandbox</span>
+          <span className="entry-binder-count">2–4p</span>
         </button>
 
         <p className="entry-rotate-hint" aria-live="polite">

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ASSET_MANIFEST } from '../src/assets/assetManifest';
+import { CORE_BOX_ALL_NON_SET_CARDS } from '../src/data/coreBoxCards';
 import { generatePack, MOCK_SET } from '../src/data/mockSet';
-import { formatFlavorQuote, getCardEscalationTier, getCardGuildCircle } from '../src/data/types';
+import { formatFlavorQuote, FRONTIER_DOMAINS, getCardCategory, getCardEscalationTier, getCardGuildCircle } from '../src/data/types';
 import { getCardArtKey } from '../src/render/cardCanvasRenderer';
 
 function createSeededRng(seed: number): () => number {
@@ -29,7 +30,16 @@ describe('MOCK_SET integrity', () => {
       const expectedSetNumber = `${String(index + 1).padStart(3, '0')}/052`;
       expect(card.setNumber).toBe(expectedSetNumber);
       expect(card.setNumber).toMatch(/^\d{3}\/052$/);
-      expect(card.rulesText, `Expected placeholder rulesText removed on ${card.id}`).toBeUndefined();
+      expect(card.rulesText?.trim().length, `Missing rulesText on ${card.id}`).toBeGreaterThan(0);
+      expect(FRONTIER_DOMAINS).toContain(card.domain);
+      expect(card.emberCost).toBe(card.essenceCost);
+      const cat = getCardCategory(card);
+      if (cat === 'Unit' || cat === 'Hero') {
+        expect(card.power, `Missing power on ${card.id}`).toBeGreaterThanOrEqual(0);
+        expect(card.resolve, `Missing resolve on ${card.id}`).toBeGreaterThan(0);
+      } else if (cat === 'Landmark') {
+        expect(card.durability, `Missing durability on ${card.id}`).toBeGreaterThan(0);
+      }
       expect(card.flavorText.trim().length, `Missing flavorText on ${card.id}`).toBeGreaterThan(0);
 
       const suffix = card.typeLine.split('—').pop()?.trim();
@@ -87,8 +97,23 @@ describe('MOCK_SET integrity', () => {
     }
     expect(heroIds.size).toBe(3);
 
+    for (const card of CORE_BOX_ALL_NON_SET_CARDS) {
+      expect(card.artId in ASSET_MANIFEST.textures, `Missing Core Box key ${card.artId}`).toBe(true);
+      referencedTextures.add(card.artId);
+      if (card.altArtId) {
+        expect(card.altArtId in ASSET_MANIFEST.textures, `Missing Core Box alt key ${card.altArtId}`).toBe(true);
+        referencedTextures.add(card.altArtId);
+      }
+    }
+
     const manifestCardKeys = Object.keys(ASSET_MANIFEST.textures).filter(
-      (k) => k.startsWith('card_art_') || k.startsWith('card_alt_') || k.startsWith('card_hero_'),
+      (k) =>
+        k.startsWith('card_art_') ||
+        k.startsWith('card_alt_') ||
+        k.startsWith('card_hero_') ||
+        k.startsWith('hearth_art_') ||
+        k.startsWith('found_art_') ||
+        k.startsWith('tok_art_'),
     );
     for (const key of manifestCardKeys) {
       expect(referencedTextures.has(key), `Orphaned card texture in manifest: ${key}`).toBe(true);

@@ -1,8 +1,11 @@
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import {
+  DOMAIN_META,
   formatFlavorQuote,
+  getCardCategory,
   getCardGuildCircle,
+  getEmberCost,
   type CardDefinition,
   type CardFrameTreatment,
 } from '../data/types';
@@ -344,10 +347,42 @@ export function BinderCardInspect({
           <div className="binder-ledger-meta">
             <span className="binder-ledger-num">{card.setNumber}</span>
             <span className={`binder-rarity-pill is-${card.rarity}`}>{card.rarity}</span>
-            <span className="binder-circle-pill">{circle}</span>
-            <span className="binder-essence-pill" title="Essence cost">
-              {card.essenceCost}
+            <span
+              className="binder-circle-pill"
+              style={{
+                backgroundColor: DOMAIN_META[card.domain].badgeBg,
+                borderColor: DOMAIN_META[card.domain].badgeBorder,
+                color: '#FBF2DF',
+              }}
+              title={DOMAIN_META[card.domain].philosophy}
+            >
+              {card.domain}
             </span>
+            <span className="binder-circle-pill">{circle}</span>
+            {getCardCategory(card) === 'Hearth' ? (
+              <span className="binder-essence-pill" title="Home Hearth">
+                {card.stability ?? 24} HP
+              </span>
+            ) : (
+              <span className="binder-essence-pill" title="Ember cost">
+                {getEmberCost(card)}
+              </span>
+            )}
+            {(card.prosperity ?? 0) > 0 && (
+              <span className="binder-circle-pill" title="Passive Dawn Prosperity">
+                ✦ {card.prosperity}
+              </span>
+            )}
+            {card.power !== undefined && card.resolve !== undefined && (
+              <span className="binder-circle-pill" title="Power / Resolve">
+                ⚔ {card.power} / ♥ {card.resolve}
+              </span>
+            )}
+            {card.durability !== undefined && (
+              <span className="binder-circle-pill" title="Landmark Durability">
+                ⛨ {card.durability}
+              </span>
+            )}
           </div>
 
           <h2 className="binder-ledger-title">{card.name}</h2>

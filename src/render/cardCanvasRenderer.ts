@@ -2,9 +2,13 @@ import * as THREE from 'three';
 import { drawImageCover, requestManifestImage } from '../assets/assetLoader';
 import { ASSET_MANIFEST, type TextureAssetKey } from '../assets/assetManifest';
 import {
+  DOMAIN_META,
   formatFlavorQuote,
+  getCardCategory,
+  getEmberCost,
   type CardDefinition,
   type CardFrameTreatment,
+  type FrontierDomain,
   type PackCardInstance,
   type Rarity,
 } from '../data/types';
@@ -834,6 +838,640 @@ function drawAlchemicalArt(
   ctx.restore();
 }
 
+function drawHearthFlameVector(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+): void {
+  const flame = ctx.createRadialGradient(cx, cy + size * 0.12, size * 0.08, cx, cy, size * 0.9);
+  flame.addColorStop(0, '#FFF6C8');
+  flame.addColorStop(0.55, '#EB8230');
+  flame.addColorStop(1, '#9E2B14');
+  ctx.fillStyle = flame;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - size * 0.92);
+  ctx.bezierCurveTo(cx + size * 0.72, cy - size * 0.18, cx + size * 0.62, cy + size * 0.75, cx, cy + size * 0.85);
+  ctx.bezierCurveTo(cx - size * 0.62, cy + size * 0.75, cx - size * 0.72, cy - size * 0.18, cx, cy - size * 0.92);
+  ctx.fill();
+  ctx.strokeStyle = '#2B160B';
+  ctx.lineWidth = Math.max(1.5, size * 0.09);
+  ctx.stroke();
+}
+
+function drawFourPointStar(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outerR: number,
+  innerR: number,
+): void {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+function drawDomainCrest(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  domain: FrontierDomain,
+): void {
+  const meta = DOMAIN_META[domain];
+  ctx.save();
+
+  // Outer brass shadow bevel
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius + 3.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#26180F';
+  ctx.fill();
+
+  // Enameled domain medallion
+  const bg = ctx.createRadialGradient(
+    cx - radius * 0.25,
+    cy - radius * 0.28,
+    radius * 0.12,
+    cx,
+    cy,
+    radius,
+  );
+  bg.addColorStop(0, meta.paletteAnchor);
+  bg.addColorStop(0.75, meta.badgeBg);
+  bg.addColorStop(1, '#120C08');
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.fillStyle = bg;
+  ctx.fill();
+
+  ctx.lineWidth = 2.8;
+  ctx.strokeStyle = meta.badgeBorder;
+  ctx.stroke();
+
+  // Geometric domain glyph inside
+  const s = radius * 0.56;
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = '#FAF0DC';
+  ctx.fillStyle = '#FAF0DC';
+  ctx.lineWidth = Math.max(2, radius * 0.095);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  switch (domain) {
+    case 'Bastion': {
+      // 3-crenel castle battlement tower arch
+      ctx.beginPath();
+      ctx.moveTo(-s, -s * 0.72);
+      ctx.lineTo(-s * 0.62, -s * 0.72);
+      ctx.lineTo(-s * 0.62, -s * 0.36);
+      ctx.lineTo(-s * 0.22, -s * 0.36);
+      ctx.lineTo(-s * 0.22, -s * 0.72);
+      ctx.lineTo(s * 0.22, -s * 0.72);
+      ctx.lineTo(s * 0.22, -s * 0.36);
+      ctx.lineTo(s * 0.62, -s * 0.36);
+      ctx.lineTo(s * 0.62, -s * 0.72);
+      ctx.lineTo(s, -s * 0.72);
+      ctx.lineTo(s * 0.88, s * 0.78);
+      ctx.lineTo(-s * 0.88, s * 0.78);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, s * 0.38, s * 0.32, Math.PI, 0, false);
+      ctx.lineTo(s * 0.32, s * 0.78);
+      ctx.lineTo(-s * 0.32, s * 0.78);
+      ctx.closePath();
+      ctx.fillStyle = '#E8BE7A';
+      ctx.fill();
+      break;
+    }
+    case 'Crucible': {
+      // Flaming anvil / molten diamond core
+      ctx.fillStyle = '#FFDF9E';
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.92);
+      ctx.lineTo(s * 0.52, -s * 0.14);
+      ctx.lineTo(0, s * 0.24);
+      ctx.lineTo(-s * 0.52, -s * 0.14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#F28B54';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.86, s * 0.28);
+      ctx.lineTo(s * 0.86, s * 0.28);
+      ctx.lineTo(s * 0.58, s * 0.78);
+      ctx.lineTo(-s * 0.58, s * 0.78);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'Folio': {
+      // Open codex pages & nib diamond
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.42);
+      ctx.quadraticCurveTo(-s * 0.45, -s * 0.72, -s * 0.88, -s * 0.42);
+      ctx.lineTo(-s * 0.82, s * 0.56);
+      ctx.quadraticCurveTo(-s * 0.42, s * 0.32, 0, s * 0.64);
+      ctx.quadraticCurveTo(s * 0.42, s * 0.32, s * 0.82, s * 0.56);
+      ctx.lineTo(s * 0.88, -s * 0.42);
+      ctx.quadraticCurveTo(s * 0.45, -s * 0.72, 0, -s * 0.42);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.42);
+      ctx.lineTo(0, s * 0.64);
+      ctx.stroke();
+      ctx.fillStyle = '#C8E6F8';
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.92);
+      ctx.lineTo(s * 0.26, -s * 0.54);
+      ctx.lineTo(0, -s * 0.16);
+      ctx.lineTo(-s * 0.26, -s * 0.54);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+    case 'Horizon': {
+      // Soaring wind-rose star + wing chevron
+      drawFourPointStar(ctx, 0, 0, s * 0.96, s * 0.3);
+      ctx.fillStyle = '#FFF0BE';
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.16, 0, Math.PI * 2);
+      ctx.fillStyle = meta.badgeBg;
+      ctx.fill();
+      break;
+    }
+    case 'Wilds': {
+      // Triple-leaf botanical bough
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.84);
+      ctx.lineTo(0, -s * 0.45);
+      ctx.stroke();
+      ctx.fillStyle = '#B8E4C2';
+      ctx.beginPath();
+      ctx.ellipse(0, -s * 0.54, s * 0.28, s * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      [-1, 1].forEach((dir) => {
+        ctx.beginPath();
+        ctx.ellipse(dir * s * 0.44, s * 0.12, s * 0.42, s * 0.2, dir * -0.58, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+      break;
+    }
+    case 'Mistveil': {
+      // Shrouded crescent & mist waves
+      ctx.beginPath();
+      ctx.arc(s * 0.08, -s * 0.14, s * 0.56, Math.PI * 0.25, Math.PI * 1.75, false);
+      ctx.arc(s * 0.34, -s * 0.14, s * 0.42, Math.PI * 1.65, Math.PI * 0.35, true);
+      ctx.closePath();
+      ctx.fillStyle = '#DCE8F2';
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.78, s * 0.52);
+      ctx.quadraticCurveTo(-s * 0.3, s * 0.28, s * 0.12, s * 0.52);
+      ctx.quadraticCurveTo(s * 0.5, s * 0.74, s * 0.82, s * 0.52);
+      ctx.stroke();
+      break;
+    }
+    case 'Neutral':
+    default: {
+      // Crossed frontier road-compass / 6-spoke wheel
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * s * 0.72, Math.sin(a) * s * 0.72);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.22, 0, Math.PI * 2);
+      ctx.fillStyle = '#E6D4BC';
+      ctx.fill();
+      break;
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawProsperityPips(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  cy: number,
+  prosperity: number,
+): void {
+  if (!prosperity || prosperity <= 0) return;
+  const starCount = Math.min(3, Math.max(1, prosperity));
+  const h = 44;
+  const starSpacing = 28;
+  const w = 48 + starCount * starSpacing;
+  const y = cy - h / 2;
+
+  ctx.save();
+  // Drop shadow behind plaque
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 3;
+
+  const plaqueGrad = ctx.createLinearGradient(x, y, x, y + h);
+  plaqueGrad.addColorStop(0, '#2A2018');
+  plaqueGrad.addColorStop(0.5, '#19120D');
+  plaqueGrad.addColorStop(1, '#261C14');
+  ctx.fillStyle = plaqueGrad;
+  roundRectPath(ctx, x, y, w, h, 22);
+  ctx.fill();
+
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#E5B95C';
+  ctx.stroke();
+
+  // Subtle inner gold hairline
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(255, 240, 190, 0.45)';
+  roundRectPath(ctx, x + 4, y + 4, w - 8, h - 8, 18);
+  ctx.stroke();
+
+  // Golden 4-point Prosperity stars
+  for (let i = 0; i < starCount; i++) {
+    const sx = x + 24 + i * starSpacing;
+    drawFourPointStar(ctx, sx, cy, 12.5, 4.8);
+    ctx.fillStyle = '#F7D275';
+    ctx.fill();
+    ctx.strokeStyle = '#5C3A12';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+
+  // Bold numeral summary
+  ctx.fillStyle = '#FFF3CE';
+  ctx.font = '700 24px "Cinzel", Georgia, serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(prosperity), x + 22 + starCount * starSpacing, cy + 1.5);
+  ctx.restore();
+}
+
+function drawStatBadgeMedallion(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  value: number,
+  kind: 'power' | 'resolve' | 'durability' | 'stability',
+): void {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.72)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 3;
+
+  // Shield/medallion base shape
+  const drawShape = (r: number) => {
+    ctx.beginPath();
+    if (kind === 'durability') {
+      // Fortified bastion shield
+      ctx.moveTo(cx - r * 0.88, cy - r * 0.78);
+      ctx.lineTo(cx + r * 0.88, cy - r * 0.78);
+      ctx.lineTo(cx + r * 0.88, cy + r * 0.12);
+      ctx.quadraticCurveTo(cx + r * 0.72, cy + r * 0.78, cx, cy + r * 1.02);
+      ctx.quadraticCurveTo(cx - r * 0.72, cy + r * 0.78, cx - r * 0.88, cy + r * 0.12);
+      ctx.closePath();
+    } else if (kind === 'resolve') {
+      // Rounded heart-shield
+      ctx.moveTo(cx, cy + r * 1.02);
+      ctx.bezierCurveTo(cx - r * 1.08, cy + r * 0.42, cx - r * 1.06, cy - r * 0.62, cx - r * 0.42, cy - r * 0.84);
+      ctx.quadraticCurveTo(cx, cy - r * 0.68, cx + r * 0.42, cy - r * 0.84);
+      ctx.bezierCurveTo(cx + r * 1.06, cy - r * 0.62, cx + r * 1.08, cy + r * 0.42, cx, cy + r * 1.02);
+      ctx.closePath();
+    } else {
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    }
+  };
+
+  drawShape(radius + 3);
+  ctx.fillStyle = '#24170E';
+  ctx.fill();
+
+  ctx.shadowColor = 'transparent';
+  const fillGrad = ctx.createRadialGradient(
+    cx - radius * 0.25,
+    cy - radius * 0.3,
+    radius * 0.12,
+    cx,
+    cy,
+    radius * 1.05,
+  );
+  if (kind === 'power') {
+    fillGrad.addColorStop(0, '#5A3A24');
+    fillGrad.addColorStop(0.6, '#2E2018');
+    fillGrad.addColorStop(1, '#150F0B');
+  } else if (kind === 'resolve') {
+    fillGrad.addColorStop(0, '#A83B28');
+    fillGrad.addColorStop(0.65, '#681E15');
+    fillGrad.addColorStop(1, '#2E0B07');
+  } else if (kind === 'durability') {
+    fillGrad.addColorStop(0, '#7B8A94');
+    fillGrad.addColorStop(0.6, '#435059');
+    fillGrad.addColorStop(1, '#1D252B');
+  } else {
+    fillGrad.addColorStop(0, '#E39A3C');
+    fillGrad.addColorStop(0.6, '#9B4B1A');
+    fillGrad.addColorStop(1, '#471B09');
+  }
+
+  drawShape(radius);
+  ctx.fillStyle = fillGrad;
+  ctx.fill();
+  ctx.lineWidth = 3.6;
+  ctx.strokeStyle = kind === 'durability' ? '#D6C39A' : '#E8BE6E';
+  ctx.stroke();
+
+  // Tiny upper glyph tag (subtle sword / heart / bastion / flame)
+  const gy = cy - radius * 0.45;
+  ctx.fillStyle = 'rgba(255,244,218,0.88)';
+  ctx.strokeStyle = 'rgba(255,244,218,0.88)';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  if (kind === 'power') {
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, gy + 8);
+    ctx.lineTo(cx + 10, gy - 8);
+    ctx.moveTo(cx + 10, gy + 8);
+    ctx.lineTo(cx - 10, gy - 8);
+    ctx.stroke();
+  } else if (kind === 'resolve') {
+    ctx.beginPath();
+    ctx.moveTo(cx, gy + 7);
+    ctx.bezierCurveTo(cx - 11, gy, cx - 10, gy - 9, cx, gy - 3);
+    ctx.bezierCurveTo(cx + 10, gy - 9, cx + 11, gy, cx, gy + 7);
+    ctx.fill();
+  } else if (kind === 'durability') {
+    ctx.strokeRect(cx - 7, gy - 6, 14, 12);
+    ctx.beginPath();
+    ctx.moveTo(cx, gy - 6);
+    ctx.lineTo(cx, gy + 6);
+    ctx.stroke();
+  } else {
+    drawHearthFlameVector(ctx, cx, gy, 8);
+  }
+
+  // Crisp numeral
+  ctx.fillStyle = '#FFF6E2';
+  ctx.font = `700 ${value >= 10 ? Math.round(radius * 0.84) : Math.round(radius * 0.98)}px "Cinzel", Georgia, serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0,0,0,0.85)';
+  ctx.shadowBlur = 4;
+  ctx.fillText(String(value), cx, cy + radius * 0.14);
+  ctx.restore();
+}
+
+function drawCardStatBadges(
+  ctx: CanvasRenderingContext2D,
+  card: CardDefinition,
+  leftPos: [number, number],
+  rightPos: [number, number],
+  radius = 42,
+): void {
+  if (card.power !== undefined) {
+    drawStatBadgeMedallion(ctx, leftPos[0], leftPos[1], radius, card.power, 'power');
+  }
+  if (card.resolve !== undefined) {
+    drawStatBadgeMedallion(ctx, rightPos[0], rightPos[1], radius, card.resolve, 'resolve');
+  } else if (card.durability !== undefined) {
+    drawStatBadgeMedallion(ctx, rightPos[0], rightPos[1], radius, card.durability, 'durability');
+  } else if (card.stability !== undefined) {
+    drawStatBadgeMedallion(ctx, rightPos[0], rightPos[1], radius, card.stability, 'stability');
+  }
+}
+
+interface AdaptiveRulesOpts {
+  x: number;
+  y: number;
+  maxWidth: number;
+  maxBottomY: number;
+  rulesColor: string;
+  flavorColor: string;
+  dividerColor: string;
+  hasBottomBadges: boolean;
+  shadowColor?: string;
+  shadowBlur?: number;
+}
+
+const RULES_LEAD_CLAUSES = [
+  'Haven [Action, Exhaust, 1 Ember]:',
+  'Haven [Action, Exhaust]:',
+  'Battlefield:',
+  'Overbuild Bonus:',
+  'At Dawn:',
+  'At Dusk:',
+  'Once per round:',
+  'Action:',
+  '[Ward]',
+  '[Action, Exhaust, Ink 3]:',
+  '[Action, Exhaust, Ink 2]:',
+  '[Action, Exhaust, 2 Ember]:',
+  '[Action, Exhaust, 1 Ember]:',
+  '[Action, Exhaust]:',
+  '[Action, Ink 3]:',
+  '[Action, Ink 2]:',
+  'Airborne, Swift.',
+  'Guard, Ranged, Thorns 2',
+  'Guard, Thorns 2.',
+  'Guard, Thorns 1',
+  'Guard.',
+  'Swift.',
+  'Airborne.',
+  'Ranged.',
+];
+
+interface WrappedStyledParagraph {
+  lines: Array<{ leadBold: string; rest: string }>;
+}
+
+function wrapRulesParagraph(
+  ctx: CanvasRenderingContext2D,
+  paragraph: string,
+  maxWidth: number,
+  fontSize: number,
+): WrappedStyledParagraph {
+  const trimmed = paragraph.trim();
+  let leadBold = '';
+  let remainder = trimmed;
+  for (const clause of RULES_LEAD_CLAUSES) {
+    if (trimmed.startsWith(clause)) {
+      leadBold = clause;
+      remainder = trimmed.slice(clause.length);
+      break;
+    }
+  }
+
+  const lines: Array<{ leadBold: string; rest: string }> = [];
+  const words = (remainder.trim() ? remainder.trim().split(/\s+/) : []);
+  let firstLine = true;
+  let currentText = '';
+
+  const measureLead = () => {
+    if (!leadBold) return 0;
+    ctx.font = `700 ${fontSize}px "EB Garamond", Georgia, serif`;
+    return ctx.measureText(leadBold).width;
+  };
+
+  const leadWidth = measureLead();
+  ctx.font = `400 ${fontSize}px "EB Garamond", Georgia, serif`;
+
+  if (words.length === 0) {
+    lines.push({ leadBold, rest: '' });
+    return { lines };
+  }
+
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    const spacer = firstLine && leadBold ? (currentText ? ' ' : ' ') : (currentText ? ' ' : '');
+    const candidate = currentText ? `${currentText} ${w}` : `${spacer}${w}`;
+    const usedW = (firstLine ? leadWidth : 0) + ctx.measureText(candidate).width;
+    if (usedW > maxWidth && currentText) {
+      lines.push({ leadBold: firstLine ? leadBold : '', rest: currentText });
+      firstLine = false;
+      currentText = w;
+    } else {
+      currentText = candidate;
+    }
+  }
+  if (currentText || (firstLine && leadBold)) {
+    lines.push({ leadBold: firstLine ? leadBold : '', rest: currentText });
+  }
+  return { lines };
+}
+
+function drawRulesAndFlavorBlock(
+  ctx: CanvasRenderingContext2D,
+  card: CardDefinition,
+  opts: AdaptiveRulesOpts,
+): void {
+  const rulesText = card.rulesText?.trim() ?? '';
+  const flavorQuoted = formatFlavorQuote(card.flavorText);
+  const availH = opts.maxBottomY - opts.y;
+  const tiers = [
+    { rules: 31, flavor: 24, rRatio: 1.24, fRatio: 1.22, gap: 14 },
+    { rules: 28, flavor: 22, rRatio: 1.22, fRatio: 1.2, gap: 12 },
+    { rules: 25, flavor: 20, rRatio: 1.2, fRatio: 1.18, gap: 10 },
+    { rules: 22.5, flavor: 18.5, rRatio: 1.18, fRatio: 1.16, gap: 9 },
+    { rules: 20, flavor: 17, rRatio: 1.16, fRatio: 1.14, gap: 8 },
+  ];
+
+  // Slightly narrow flavor width if bottom badges encroach on lower corners
+  const flavorMaxW = opts.hasBottomBadges ? opts.maxWidth - 96 : opts.maxWidth;
+  const flavorX = opts.hasBottomBadges ? opts.x + 48 : opts.x;
+
+  const paragraphs = rulesText ? rulesText.split('\n').filter((p) => p.trim().length > 0) : [];
+
+  let chosen = tiers[tiers.length - 1];
+  let chosenParas: WrappedStyledParagraph[] = [];
+  let chosenFlavorLines: string[] = [];
+
+  for (const tier of tiers) {
+    const rLH = Math.round(tier.rules * tier.rRatio);
+    const fLH = Math.round(tier.flavor * tier.fRatio);
+
+    const parsedParas = paragraphs.map((p) => wrapRulesParagraph(ctx, p, opts.maxWidth, tier.rules));
+    const totalRulesLines = parsedParas.reduce((sum, p) => sum + p.lines.length, 0);
+    const paraGaps = Math.max(0, parsedParas.length - 1) * Math.round(tier.gap * 0.5);
+    const rulesH = totalRulesLines * rLH + paraGaps;
+
+    ctx.font = `italic ${tier.flavor}px "EB Garamond", Georgia, serif`;
+    const fLines = measureWrappedLines(ctx, flavorQuoted, flavorMaxW);
+    const flavorH = fLines.length * fLH;
+
+    const totalH = rulesH + tier.gap * 2 + 2 + flavorH;
+    chosen = tier;
+    chosenParas = parsedParas;
+    chosenFlavorLines = fLines;
+    if (totalH <= availH) {
+      break;
+    }
+  }
+
+  const rLH = Math.round(chosen.rules * chosen.rRatio);
+  const fLH = Math.round(chosen.flavor * chosen.fRatio);
+  let cursorY = opts.y;
+
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  if (opts.shadowColor && opts.shadowBlur) {
+    ctx.shadowColor = opts.shadowColor;
+    ctx.shadowBlur = opts.shadowBlur;
+  }
+
+  chosenParas.forEach((para, pIdx) => {
+    para.lines.forEach((line) => {
+      let lx = opts.x;
+      if (line.leadBold) {
+        ctx.fillStyle = opts.rulesColor;
+        ctx.font = `700 ${chosen.rules}px "EB Garamond", Georgia, serif`;
+        ctx.fillText(line.leadBold, lx, cursorY);
+        lx += ctx.measureText(line.leadBold).width;
+      }
+      if (line.rest) {
+        ctx.fillStyle = opts.rulesColor;
+        ctx.font = `400 ${chosen.rules}px "EB Garamond", Georgia, serif`;
+        ctx.fillText(line.rest, lx, cursorY);
+      }
+      cursorY += rLH;
+    });
+    if (pIdx < chosenParas.length - 1) {
+      cursorY += Math.round(chosen.gap * 0.5);
+    }
+  });
+
+  // Thin brass divider
+  const divY = cursorY + chosen.gap;
+  if (divY + 8 < opts.maxBottomY) {
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = opts.dividerColor;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(opts.x + 28, divY);
+    ctx.lineTo(opts.x + opts.maxWidth - 28, divY);
+    ctx.stroke();
+
+    // Italic flavor quote
+    if (opts.shadowColor && opts.shadowBlur) {
+      ctx.shadowColor = opts.shadowColor;
+      ctx.shadowBlur = opts.shadowBlur;
+    }
+    ctx.fillStyle = opts.flavorColor;
+    ctx.font = `italic ${chosen.flavor}px "EB Garamond", Georgia, serif`;
+    ctx.textAlign = 'center';
+    const centerFlavorX = flavorX + flavorMaxW / 2;
+    let fy = divY + chosen.gap;
+    for (const fl of chosenFlavorLines) {
+      if (fy + chosen.flavor > opts.maxBottomY + 6) break;
+      ctx.fillText(fl, centerFlavorX, fy);
+      fy += fLH;
+    }
+  }
+
+  ctx.restore();
+}
+
 function drawEssencePip(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -841,6 +1479,7 @@ function drawEssencePip(
   radius: number,
   cost: number,
   isDarkBg: boolean,
+  isHearth = false,
 ): void {
   ctx.save();
   const g = ctx.createRadialGradient(cx - radius * 0.28, cy - radius * 0.3, radius * 0.15, cx, cy, radius);
@@ -855,11 +1494,15 @@ function drawEssencePip(
   ctx.strokeStyle = isDarkBg ? '#F5DEAE' : '#2E1E12';
   ctx.stroke();
 
-  ctx.fillStyle = '#1E140E';
-  ctx.font = `700 ${Math.round(radius * 1.15)}px "Cinzel", Georgia, serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(String(cost), cx, cy + 3);
+  if (isHearth) {
+    drawHearthFlameVector(ctx, cx, cy + 1, radius * 0.56);
+  } else {
+    ctx.fillStyle = '#1E140E';
+    ctx.font = `700 ${Math.round(radius * 1.15)}px "Cinzel", Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(cost), cx, cy + 3);
+  }
   ctx.restore();
 }
 
@@ -926,6 +1569,12 @@ function renderStandardCard(
     const pArtY = 206;
     const pArtW = 808;
     const pArtH = 578;
+    const isHearth = getCardCategory(card) === 'Hearth';
+    const hasBottomBadges =
+      card.power !== undefined ||
+      card.resolve !== undefined ||
+      card.durability !== undefined ||
+      card.stability !== undefined;
 
     ctx.fillStyle = '#4A2D18';
     ctx.fillRect(0, 0, W, H);
@@ -936,34 +1585,44 @@ function renderStandardCard(
     }
     ctx.drawImage(frameImg, 0, 0, W, H);
 
-    // Title inside parchment bar (x=94..812, y=89..162)
+    // Prosperity pips plaque on lower-left edge of art window
+    drawProsperityPips(ctx, 126, 744, card.prosperity ?? 0);
+
+    // Domain crest seal left of title bar
+    drawDomainCrest(ctx, 132, 127, 23, card.domain);
+
+    // Title inside parchment bar (shifted right of crest)
     ctx.fillStyle = '#241A13';
-    const titleSize = card.name.length > 34 ? 26 : card.name.length > 26 ? 31 : 38;
+    const titleSize = card.name.length > 34 ? 25 : card.name.length > 26 ? 29 : 36;
     ctx.font = `700 ${titleSize}px "Cinzel", Georgia, serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(card.name, 118, 127, 672);
+    ctx.fillText(card.name, 166, 127, 620);
 
-    // Essence numeral centered directly inside the painted circular medallion (870, 129)
+    // Ember cost numeral (or Hearth flame) centered inside circular medallion (870, 129)
     ctx.save();
-    ctx.font = '700 44px "Cinzel", Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    if (card.rarity === 'common') {
-      ctx.fillStyle = '#F5EAD4';
-      ctx.shadowColor = 'rgba(0,0,0,0.85)';
-      ctx.shadowBlur = 4;
+    if (isHearth) {
+      drawHearthFlameVector(ctx, 870, 130, 22);
     } else {
-      ctx.fillStyle = '#1D130B';
-      ctx.shadowColor = 'rgba(255,244,210,0.45)';
-      ctx.shadowBlur = 2;
+      ctx.font = '700 44px "Cinzel", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (card.rarity === 'common') {
+        ctx.fillStyle = '#F5EAD4';
+        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+        ctx.shadowBlur = 4;
+      } else {
+        ctx.fillStyle = '#1D130B';
+        ctx.shadowColor = 'rgba(255,244,210,0.45)';
+        ctx.shadowBlur = 2;
+      }
+      ctx.fillText(String(getEmberCost(card)), 870, 131);
     }
-    ctx.fillText(String(card.essenceCost), 870, 131);
     ctx.restore();
 
     // Type line inside parchment bar (x=113..837, y=824..895); painted hex gem sits at (870, 858)
     ctx.fillStyle = '#2B211B';
-    ctx.font = '600 31px "EB Garamond", Georgia, serif';
+    ctx.font = '600 30px "EB Garamond", Georgia, serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(card.typeLine, 126, 860, 680);
@@ -971,52 +1630,53 @@ function renderStandardCard(
     // Rules & flavor inside lower parchment box (x=115..916, y=958..1335)
     const rulesText = card.rulesText?.trim();
     if (rulesText) {
-      ctx.fillStyle = '#1E1610';
-      ctx.font = '400 34px "EB Garamond", Georgia, serif';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      const afterRulesY = wrapText(ctx, rulesText, 144, 988, 736, 44);
-
-      ctx.strokeStyle = 'rgba(130,96,52,0.45)';
-      ctx.lineWidth = 2;
-      const divY = Math.min(1176, afterRulesY + 16);
-      ctx.beginPath();
-      ctx.moveTo(184, divY);
-      ctx.lineTo(840, divY);
-      ctx.stroke();
-
-      ctx.fillStyle = '#4A3726';
-      const flavorSize = card.flavorText.length > 120 ? 25 : 28;
-      const flavorLH = card.flavorText.length > 120 ? 32 : 36;
-      ctx.font = `italic ${flavorSize}px "EB Garamond", Georgia, serif`;
-      wrapText(ctx, formatFlavorQuote(card.flavorText), 144, divY + 20, 736, flavorLH);
+      drawRulesAndFlavorBlock(ctx, card, {
+        x: 138,
+        y: 978,
+        maxWidth: 748,
+        maxBottomY: hasBottomBadges ? 1276 : 1318,
+        rulesColor: '#1E1610',
+        flavorColor: '#4A3726',
+        dividerColor: 'rgba(130,96,52,0.48)',
+        hasBottomBadges,
+      });
     } else {
       drawStoryFlavorBlock(ctx, card.flavorText, {
         centerX: 512,
         boxTop: 980,
-        boxHeight: 330,
+        boxHeight: hasBottomBadges ? 290 : 330,
         maxWidth: 720,
         color: '#2B1F15',
         sizes: [46, 42, 38, 34, 30],
       });
     }
 
-    // Footer along bottom wood rail (y=1386)
+    // Bottom corner Power / Resolve / Durability / Stability badges
+    drawCardStatBadges(ctx, card, [120, 1326], [904, 1326], 42);
+
+    // Footer along bottom wood rail (y=1386), inset clear of stat medallions
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.88)';
     ctx.shadowBlur = 7;
     ctx.fillStyle = '#F3E2BE';
-    ctx.font = '600 20px "Cinzel", Georgia, serif';
+    ctx.font = '600 19px "Cinzel", Georgia, serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`INK & EMBER · ${card.setNumber}`, 156, 1386);
+    ctx.fillText(`INK & EMBER · ${card.setNumber}`, 192, 1386);
     ctx.textAlign = 'right';
-    ctx.fillText(isFoil ? 'GILDED FOIL' : 'FIRST POUR', 868, 1386);
+    ctx.fillText(isFoil ? 'GILDED FOIL' : card.domain.toUpperCase(), 832, 1386);
     ctx.restore();
     return;
   }
 
   // Phase 1 procedural fallback frame
+  const isHearth = getCardCategory(card) === 'Hearth';
+  const hasBottomBadges =
+    card.power !== undefined ||
+    card.resolve !== undefined ||
+    card.durability !== undefined ||
+    card.stability !== undefined;
+
   const outerGrad = ctx.createLinearGradient(0, 0, W, H);
   outerGrad.addColorStop(0, pal.borderOuter);
   outerGrad.addColorStop(0.32, pal.borderMid);
@@ -1063,6 +1723,8 @@ function renderStandardCard(
   ctx.lineWidth = 5;
   ctx.strokeRect(artX, artY, artW, artH);
 
+  drawProsperityPips(ctx, 96, 804, card.prosperity ?? 0);
+
   const corners = [
     [artX, artY],
     [artX + artW, artY],
@@ -1093,14 +1755,16 @@ function renderStandardCard(
   ctx.lineWidth = 2.5;
   ctx.stroke();
 
+  drawDomainCrest(ctx, 114, 124, 25, card.domain);
+
   ctx.fillStyle = '#1A1410';
-  const titleSize = card.name.length > 34 ? 28 : card.name.length > 26 ? 32 : 40;
+  const titleSize = card.name.length > 34 ? 27 : card.name.length > 26 ? 31 : 38;
   ctx.font = `700 ${titleSize}px "Cinzel", Georgia, serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(card.name, 102, 125, W - 295);
+  ctx.fillText(card.name, 152, 125, W - 335);
 
-  drawEssencePip(ctx, W - 124, 124, 38, card.essenceCost, false);
+  drawEssencePip(ctx, W - 124, 124, 38, getEmberCost(card), false, isHearth);
 
   ctx.fillStyle = '#241B14';
   ctx.font = '600 33px "EB Garamond", Georgia, serif';
@@ -1111,42 +1775,35 @@ function renderStandardCard(
 
   const rulesText = card.rulesText?.trim();
   if (rulesText) {
-    ctx.fillStyle = '#1A1614';
-    ctx.font = '400 36px "EB Garamond", Georgia, serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    const afterRulesY = wrapText(ctx, rulesText, 112, 994, W - 224, 48);
-
-    ctx.strokeStyle = 'rgba(130,96,52,0.45)';
-    ctx.lineWidth = 2;
-    const divY = Math.min(1188, afterRulesY + 20);
-    ctx.beginPath();
-    ctx.moveTo(140, divY);
-    ctx.lineTo(W - 140, divY);
-    ctx.stroke();
-
-    ctx.fillStyle = '#4A3A2B';
-    const fallbackFlavorSize = card.flavorText.length > 120 ? 27 : 30;
-    const fallbackFlavorLH = card.flavorText.length > 120 ? 35 : 40;
-    ctx.font = `italic ${fallbackFlavorSize}px "EB Garamond", Georgia, serif`;
-    wrapText(ctx, formatFlavorQuote(card.flavorText), 112, divY + 26, W - 224, fallbackFlavorLH);
+    drawRulesAndFlavorBlock(ctx, card, {
+      x: 112,
+      y: 974,
+      maxWidth: W - 224,
+      maxBottomY: hasBottomBadges ? 1268 : 1296,
+      rulesColor: '#1A1614',
+      flavorColor: '#4A3A2B',
+      dividerColor: 'rgba(130,96,52,0.45)',
+      hasBottomBadges,
+    });
   } else {
     drawStoryFlavorBlock(ctx, card.flavorText, {
       centerX: W / 2,
       boxTop: 978,
-      boxHeight: 312,
+      boxHeight: hasBottomBadges ? 280 : 312,
       maxWidth: W - 240,
       color: '#2B1F15',
       sizes: [46, 42, 38, 34, 30],
     });
   }
 
+  drawCardStatBadges(ctx, card, [112, 1314], [912, 1314], 42);
+
   ctx.fillStyle = '#534131';
-  ctx.font = '600 22px "Cinzel", Georgia, serif';
+  ctx.font = '600 20px "Cinzel", Georgia, serif';
   ctx.textAlign = 'left';
-  ctx.fillText(`INK & EMBER · ${card.setNumber}`, 84, H - 80);
+  ctx.fillText(`INK & EMBER · ${card.setNumber}`, 190, H - 76);
   ctx.textAlign = 'right';
-  ctx.fillText(isFoil ? 'GILDED FOIL' : 'FIRST POUR', W - 84, H - 80);
+  ctx.fillText(isFoil ? 'GILDED FOIL' : card.domain.toUpperCase(), W - 190, H - 76);
 }
 
 function renderBorderlessCard(
@@ -1233,21 +1890,33 @@ function renderBorderlessCard(
   }
 
   // Header
+  const isHearth = getCardCategory(card) === 'Hearth';
+  const hasBottomBadges =
+    card.power !== undefined ||
+    card.resolve !== undefined ||
+    card.durability !== undefined ||
+    card.stability !== undefined;
+
+  drawDomainCrest(ctx, 88, 108, 27, card.domain);
+
   ctx.fillStyle = '#F7ECDA';
-  const titleSize = card.name.length > 34 ? 29 : card.name.length > 26 ? 35 : 42;
+  const titleSize = card.name.length > 34 ? 27 : card.name.length > 26 ? 32 : 40;
   ctx.font = `700 ${titleSize}px "Cinzel", Georgia, serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = 'rgba(0,0,0,0.85)';
   ctx.shadowBlur = 14;
-  ctx.fillText(card.name, 74, 108, W - 250);
+  ctx.fillText(card.name, 128, 108, W - 294);
   ctx.shadowBlur = 0;
 
-  drawEssencePip(ctx, W - 102, 108, 40, card.essenceCost, true);
+  drawEssencePip(ctx, W - 102, 108, 40, getEmberCost(card), true, isHearth);
+
+  // Prosperity pips plaque above type line
+  drawProsperityPips(ctx, 76, 910, card.prosperity ?? 0);
 
   // Type line & rarity gem
   ctx.fillStyle = '#E8D5B2';
-  ctx.font = '600 33px "EB Garamond", Georgia, serif';
+  ctx.font = '600 32px "EB Garamond", Georgia, serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(card.typeLine, 78, 962, W - 220);
@@ -1263,21 +1932,23 @@ function renderBorderlessCard(
   // Rules & flavor on dark scrim
   const rulesText = card.rulesText?.trim();
   if (rulesText) {
-    ctx.fillStyle = '#F5EAD5';
-    ctx.font = '400 36px "EB Garamond", Georgia, serif';
-    ctx.textBaseline = 'top';
-    const afterY = wrapText(ctx, rulesText, 82, 1026, W - 164, 48);
-
-    ctx.fillStyle = 'rgba(232,213,178,0.82)';
-    const flavorSize = card.flavorText.length > 120 ? 26 : 30;
-    const flavorLH = card.flavorText.length > 120 ? 34 : 40;
-    ctx.font = `italic ${flavorSize}px "EB Garamond", Georgia, serif`;
-    wrapText(ctx, formatFlavorQuote(card.flavorText), 82, Math.min(1210, afterY + 26), W - 164, flavorLH);
+    drawRulesAndFlavorBlock(ctx, card, {
+      x: 82,
+      y: 1018,
+      maxWidth: W - 164,
+      maxBottomY: hasBottomBadges ? 1280 : 1326,
+      rulesColor: '#F5EAD5',
+      flavorColor: 'rgba(232,213,178,0.84)',
+      dividerColor: 'rgba(243,210,138,0.42)',
+      hasBottomBadges,
+      shadowColor: 'rgba(0,0,0,0.72)',
+      shadowBlur: 6,
+    });
   } else {
     drawStoryFlavorBlock(ctx, card.flavorText, {
       centerX: W / 2,
       boxTop: 1020,
-      boxHeight: 312,
+      boxHeight: hasBottomBadges ? 260 : 312,
       maxWidth: W - 180,
       color: '#F5EAD5',
       sizes: [46, 42, 38, 34, 30],
@@ -1286,11 +1957,13 @@ function renderBorderlessCard(
     });
   }
 
-  // Footer
+  drawCardStatBadges(ctx, card, [108, 1334], [916, 1334], 42);
+
+  // Footer inset clear of bottom corner stat medallions
   ctx.fillStyle = '#D2B177';
-  ctx.font = '600 22px "Cinzel", Georgia, serif';
+  ctx.font = '600 19px "Cinzel", Georgia, serif';
   ctx.textAlign = 'left';
-  ctx.fillText(`INK & EMBER · ${card.setNumber}`, 76, H - 62);
+  ctx.fillText(`INK & EMBER · ${card.setNumber}`, 188, H - 58);
   ctx.textAlign = 'right';
   ctx.fillText(
     isHeroPortrait
@@ -1300,8 +1973,8 @@ function renderBorderlessCard(
       : isFoil
         ? 'BORDERLESS · GILDED'
         : 'BORDERLESS ALT-ART',
-    W - 76,
-    H - 62,
+    W - 188,
+    H - 58,
   );
 }
 
@@ -1314,6 +1987,12 @@ function renderShowcaseCard(
   const W = CARD_CANVAS_WIDTH;
   const H = CARD_CANVAS_HEIGHT;
   const pal = RARITY_PALETTE[card.rarity];
+  const isHearth = getCardCategory(card) === 'Hearth';
+  const hasBottomBadges =
+    card.power !== undefined ||
+    card.resolve !== undefined ||
+    card.durability !== undefined ||
+    card.stability !== undefined;
 
   const artKey = getCardArtKey(card, 'showcase');
   const artImg = artKey ? requestManifestImage(artKey, onAssetLoad) : null;
@@ -1341,52 +2020,53 @@ function renderShowcaseCard(
 
     ctx.drawImage(showcaseFrameImg, 0, 0, W, H);
 
-    // Title on bright cream parchment ribbon (x=128..781, y=110..182)
+    // Prosperity pips plaque at lower-left of art window (clear of painted scroll leaves)
+    drawProsperityPips(ctx, 144, 764, card.prosperity ?? 0);
+
+    // Domain crest seal left of title ribbon
+    drawDomainCrest(ctx, 162, 147, 21, card.domain);
+
+    // Title on bright cream parchment ribbon (shifted right of crest)
     ctx.fillStyle = '#2B211B';
-    const pTitleSize = card.name.length > 34 ? 25 : card.name.length > 26 ? 30 : 35;
+    const pTitleSize = card.name.length > 34 ? 23 : card.name.length > 26 ? 27 : 33;
     ctx.font = `700 ${pTitleSize}px "Cinzel", Georgia, serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(card.name, 152, 147, 614);
+    ctx.fillText(card.name, 194, 147, 572);
 
-    // Essence numeral inside bright cream medallion (870, 136)
+    // Ember numeral (or Hearth flame) inside bright cream medallion (870, 136)
     ctx.save();
-    ctx.fillStyle = '#241912';
-    ctx.font = '700 44px "Cinzel", Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(String(card.essenceCost), 870, 138);
+    if (isHearth) {
+      drawHearthFlameVector(ctx, 870, 137, 21);
+    } else {
+      ctx.fillStyle = '#241912';
+      ctx.font = '700 44px "Cinzel", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(getEmberCost(card)), 870, 138);
+    }
     ctx.restore();
 
     // Type line centered on cream scroll ribbon between sprigs (x=176..847, y=859..927)
     ctx.fillStyle = '#2B211B';
-    ctx.font = '600 30px "EB Garamond", Georgia, serif';
+    ctx.font = '600 29px "EB Garamond", Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(card.typeLine, 512, 894, 610);
 
-    // Rules & flavor inset cleanly inside botanical corner filigree (x=206..817 clear at y=1005..1025 and y=1255..1275)
+    // Rules & flavor inset cleanly inside botanical corner filigree
     const rulesText = card.rulesText?.trim();
     if (rulesText) {
-      ctx.fillStyle = '#231A13';
-      ctx.font = '400 32px "EB Garamond", Georgia, serif';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      const afterY = wrapText(ctx, rulesText, 214, 1006, 596, 42);
-
-      ctx.strokeStyle = 'rgba(72, 48, 26, 0.42)';
-      ctx.lineWidth = 2;
-      const divY = Math.min(1176, afterY + 14);
-      ctx.beginPath();
-      ctx.moveTo(250, divY);
-      ctx.lineTo(774, divY);
-      ctx.stroke();
-
-      ctx.fillStyle = '#513C2A';
-      const flavorSize = card.flavorText.length > 115 ? 23 : 26;
-      const flavorLH = card.flavorText.length > 115 ? 28 : 33;
-      ctx.font = `italic ${flavorSize}px "EB Garamond", Georgia, serif`;
-      wrapText(ctx, formatFlavorQuote(card.flavorText), 214, divY + 16, 596, flavorLH);
+      drawRulesAndFlavorBlock(ctx, card, {
+        x: 204,
+        y: 996,
+        maxWidth: 616,
+        maxBottomY: hasBottomBadges ? 1266 : 1290,
+        rulesColor: '#231A13',
+        flavorColor: '#513C2A',
+        dividerColor: 'rgba(72, 48, 26, 0.42)',
+        hasBottomBadges: false, // bottom badges sit outside the inner filigree text box
+      });
     } else {
       drawStoryFlavorBlock(ctx, card.flavorText, {
         centerX: W / 2,
@@ -1397,6 +2077,8 @@ function renderShowcaseCard(
         sizes: [40, 37, 34, 31, 28],
       });
     }
+
+    drawCardStatBadges(ctx, card, [148, 1314], [876, 1314], 40);
 
     // Footer centered inside the clean bottom parchment margin (y=1402..1418)
     ctx.fillStyle = '#3E2D1E';
@@ -1496,16 +2178,20 @@ function renderShowcaseCard(
   ctx.closePath();
   ctx.stroke();
 
+  drawProsperityPips(ctx, 128, 800, card.prosperity ?? 0);
+
+  drawDomainCrest(ctx, 134, 128, 25, card.domain);
+
   ctx.fillStyle = '#1E140E';
-  const titleSize = card.name.length > 24 ? 33 : 40;
+  const titleSize = card.name.length > 24 ? 30 : 38;
   ctx.font = `700 ${titleSize}px "Cinzel", Georgia, serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(card.name, W / 2 - 22, 130, W - 290);
-  drawEssencePip(ctx, W - 134, 128, 36, card.essenceCost, false);
+  ctx.fillText(card.name, W / 2, 130, W - 350);
+  drawEssencePip(ctx, W - 134, 128, 36, getEmberCost(card), false, isHearth);
 
   ctx.fillStyle = '#2D1E14';
-  ctx.font = '600 32px "EB Garamond", Georgia, serif';
+  ctx.font = '600 31px "EB Garamond", Georgia, serif';
   ctx.textAlign = 'center';
   ctx.fillText(`— ${card.typeLine} —`, W / 2 - 18, 886, W - 290);
   drawRarityGem(ctx, W - 134, 886, 22, card.rarity);
@@ -1521,17 +2207,16 @@ function renderShowcaseCard(
 
   const rulesText = card.rulesText?.trim();
   if (rulesText) {
-    ctx.fillStyle = '#1D1510';
-    ctx.font = '400 36px "EB Garamond", Georgia, serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    const afterY = wrapText(ctx, rulesText, 126, 962, W - 252, 48);
-
-    ctx.fillStyle = '#4B3624';
-    const fallbackFlavorSize = card.flavorText.length > 115 ? 26 : 30;
-    const fallbackFlavorLH = card.flavorText.length > 115 ? 34 : 40;
-    ctx.font = `italic ${fallbackFlavorSize}px "EB Garamond", Georgia, serif`;
-    wrapText(ctx, formatFlavorQuote(card.flavorText), 126, Math.min(1170, afterY + 26), W - 252, fallbackFlavorLH);
+    drawRulesAndFlavorBlock(ctx, card, {
+      x: 132,
+      y: 952,
+      maxWidth: W - 264,
+      maxBottomY: hasBottomBadges ? 1258 : 1286,
+      rulesColor: '#1D1510',
+      flavorColor: '#4B3624',
+      dividerColor: 'rgba(72, 48, 26, 0.42)',
+      hasBottomBadges,
+    });
   } else {
     drawStoryFlavorBlock(ctx, card.flavorText, {
       centerX: W / 2,
@@ -1543,13 +2228,15 @@ function renderShowcaseCard(
     });
   }
 
+  drawCardStatBadges(ctx, card, [136, 1304], [888, 1304], 40);
+
   ctx.fillStyle = '#2C1D12';
-  ctx.font = '700 22px "Cinzel", Georgia, serif';
+  ctx.font = '700 20px "Cinzel", Georgia, serif';
   ctx.textAlign = 'center';
   ctx.fillText(
     isFoil ? `GRIMOIRE SHOWCASE · GILDED · ${card.setNumber}` : `GRIMOIRE SHOWCASE · ${card.setNumber}`,
     W / 2,
-    H - 96,
+    H - 92,
   );
 }
 

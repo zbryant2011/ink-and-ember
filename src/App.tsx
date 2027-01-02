@@ -9,11 +9,13 @@ import { CardStack } from './scene/CardStack';
 import { PackStack } from './scene/PackStack';
 import { ParticleLayer } from './scene/ParticleLayer';
 import { TableStage } from './scene/TableStage';
+import { useMatchStore } from './state/matchStore';
 import { usePackStore } from './state/packStore';
 import { runtimeRefs } from './state/runtimeRefs';
 import { CollectionBinder } from './ui/CollectionBinder';
 import { EntryScreen } from './ui/EntryScreen';
 import { PackHud } from './ui/PackHud';
+import { TabletopSandbox } from './ui/sandbox/TabletopSandbox';
 import { TuningPanel } from './ui/TuningPanel';
 
 interface ErrorBoundaryState {
@@ -53,6 +55,8 @@ export default function App() {
   const collectionOpen = usePackStore((s) => s.collectionOpen);
   const openCollection = usePackStore((s) => s.openCollection);
   const returnToEntry = usePackStore((s) => s.returnToEntry);
+  const sandboxOpen = useMatchStore((s) => s.sandboxOpen);
+  const openSandbox = useMatchStore((s) => s.openSandbox);
 
   const [entryMounted, setEntryMounted] = useState(true);
   const [tuningOpen, setTuningOpen] = useState(false);
@@ -71,8 +75,20 @@ export default function App() {
     soundEngine.playBinderOpen();
     openCollection('table');
   }, [openCollection]);
+  const handleOpenSandbox = useCallback(() => {
+    setTuningOpen(false);
+    soundEngine.unlock();
+    soundEngine.stopAllLoops();
+    openSandbox();
+  }, [openSandbox]);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mode') === 'sandbox') {
+        openSandbox();
+      }
+    }
     preloadOpeningTextures();
 
     const idleWin = window as Window & {
@@ -111,14 +127,14 @@ export default function App() {
       window.removeEventListener('blur', onBlur);
       soundEngine.stopAllLoops();
     };
-  }, []);
+  }, [openSandbox]);
 
   return (
     <main className="app-shell">
       <div className="canvas-mount">
         <SceneErrorBoundary>
           <Canvas
-            frameloop={hasEnteredTavern && !collectionOpen ? 'always' : 'demand'}
+            frameloop={hasEnteredTavern && !collectionOpen && !sandboxOpen ? 'always' : 'demand'}
             shadows
             dpr={[1, 2]}
             gl={{
@@ -150,13 +166,15 @@ export default function App() {
             onToggleTuning={toggleTuning}
             onReturnToEntry={handleReturnToEntry}
             onOpenCollection={handleOpenCollection}
+            onOpenSandbox={handleOpenSandbox}
           />
-          <TuningPanel open={tuningOpen && !collectionOpen} />
+          <TuningPanel open={tuningOpen && !collectionOpen && !sandboxOpen} />
         </>
       )}
 
       {entryMounted && <EntryScreen onEntered={handleEntryFinished} />}
       {collectionOpen && <CollectionBinder />}
+      {sandboxOpen && <TabletopSandbox />}
     </main>
   );
 }
