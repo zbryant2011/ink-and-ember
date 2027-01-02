@@ -22,10 +22,10 @@ describe('Core Box cards & 4 Starter Decks integrity', () => {
     expect(ALL_CARDS_BY_ID.size).toBe(52 + 6 + 8 + 57 + 3);
   });
 
-  it('maps 73 of 74 Core Box cards/tokens to painted plates (retaining card_placeholder only for 087), wires 9 alt-arts, and reflects v1.6 renames', () => {
+  it('maps all 74 Core Box cards/tokens to painted plates with zero placeholders, wires 9 alt-arts, and reflects v1.6 renames', () => {
     const coreCards = [...HOME_HEARTHS, ...TIER1_FOUNDATIONS, ...CORE_BOX_NEW_CARDS, ...TOKEN_CARDS];
     const placeholders = coreCards.filter((c) => c.artId === 'card_placeholder');
-    expect(placeholders.map((c) => c.id)).toEqual(['cb-veiled-border-broker']);
+    expect(placeholders).toEqual([]);
 
     const coreAltCards = coreCards.filter((c) => Boolean(c.altArtId));
     expect(coreAltCards.map((c) => c.altArtId).sort()).toEqual([

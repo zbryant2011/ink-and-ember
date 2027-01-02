@@ -814,7 +814,7 @@ export const CORE_BOX_NEW_CARDS: CardDefinition[] = [
     prosperity: 0,
     rulesText: 'When Veiled Border Broker enters, if you control a face-down [Ward] Tactic, draw 1 card.',
     flavorText: "I don't sell secrets. I sell the quiet hour when nobody is watching the gate.",
-    artId: 'card_placeholder',
+    artId: 'card_art_087',
   }),
   makeCoreCard({
     id: 'cb-false-beacon-flare',

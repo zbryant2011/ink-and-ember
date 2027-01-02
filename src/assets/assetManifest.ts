@@ -170,7 +170,7 @@ export const ASSET_MANIFEST = {
     found_art_07: { path: '/assets/cards/art/found_07_crossroads_supply_depot.webp', enabled: true },
     found_art_08: { path: '/assets/cards/art/found_08_timber_palisade.webp', enabled: true },
 
-    // Core Box — Main-Deck Standard Art (053–109, 50 plates)
+    // Core Box — Main-Deck Standard Art (053–109, 51 plates)
     card_art_053: { path: '/assets/cards/art/card_053_rim_road_caravan_guard.webp', enabled: true },
     card_art_054: { path: '/assets/cards/art/card_054_saltflat_pack_runner.webp', enabled: true },
     card_art_055: { path: '/assets/cards/art/card_055_canyon_scavenger.webp', enabled: true },
@@ -201,6 +201,7 @@ export const ASSET_MANIFEST = {
     card_art_082: { path: '/assets/cards/art/card_082_hall_of_unbroken_charters.webp', enabled: true },
     card_art_085: { path: '/assets/cards/art/card_085_sootcloak_saboteur.webp', enabled: true },
     card_art_086: { path: '/assets/cards/art/card_086_rigged_cinder_charge.webp', enabled: true },
+    card_art_087: { path: '/assets/cards/art/card_087_veiled_border_broker.webp', enabled: true },
     card_art_088: { path: '/assets/cards/art/card_088_false_beacon_flare.webp', enabled: true },
     card_art_089: { path: '/assets/cards/art/card_089_smugglers_hidden_flue.webp', enabled: true },
     card_art_090: { path: '/assets/cards/art/card_090_bottled_mistlure.webp', enabled: true },
@@ -237,9 +238,6 @@ export const ASSET_MANIFEST = {
     tok_art_01: { path: '/assets/cards/art/tok_01_glider_scout_token.webp', enabled: true },
     tok_art_02: { path: '/assets/cards/art/tok_02_briarhound_token.webp', enabled: true },
     tok_art_03: { path: '/assets/cards/art/tok_03_inkwrought_stag_token.webp', enabled: true },
-
-    // Core Box Studio Placeholder (retained for unuploaded card_087 Veiled Border Broker)
-    card_placeholder: { path: '/assets/cards/art/card_placeholder.webp', enabled: true },
   } satisfies Record<string, ManifestEntry>,
 
   audioOverrides: {
