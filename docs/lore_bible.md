@@ -1,8 +1,9 @@
 # Ink & Ember — World & Lore Bible
 
-> **Status:** Living narrative canon (v1.3 — Set 01 Lead Protagonists Solenne & Kestrel Hero Suite, Stylized Hero Portrait chase tier & `@sprite-artist` art briefs).
+> **Status:** Living narrative canon (v1.4 — Six Frontier Domains, Home Hearths & Settlement Evolution, Core Pantheon of Six Protagonists, and Set 01–02 Narrative Canon).
 > **Companion Visual Spec:** `docs/asset_plan.md` (v2 Dual-Medium Signature: *Ember* Core oil-on-linen + *Living Ink* watercolor & tinted ink).
-> **Purpose:** Canonical narrative, cosmology, faction, and creature scaffolding for *Ink & Ember*—designed to support asymmetric city-building, combat, targeted destruction/removal, and pragmatic subterfuge without hard-coding a rigid world map.
+> **Companion Gameplay Specs:** `docs/core_mechanics_spec.md` (v0.1 Core Rules) · `docs/domains_and_starter_decks.md` (v0.1 Six Frontier Domains & Starter Decks).
+> **Purpose:** Canonical narrative, cosmology, domain philosophy, faction, and creature scaffolding for *Ink & Ember*—designed to support asymmetric city-building, combat, targeted destruction/removal, and pragmatic subterfuge without hard-coding a rigid world map.
 
 ---
 
@@ -12,7 +13,7 @@
 
 - **Warmth with Real Teeth:** Timber hearths, brewed solstice-tea, hand-ground indigo, and stubborn hospitality sit right beside territorial leviathans, razed workshops, cutthroat frontier rivalries, and ancient spirits that do not forgive arrogance.
 - **No Cartoon Villains, No Grimdark:** Every faction has a coherent reason to be on the frontier—survival, ambition, curiosity, wealth, or defending a threatened domain. Destruction is visceral (shattered lanterns, doused hearths, stolen charters, burned bridges) without turning nihilistic or edgy.
-- **Pragmatic Subterfuge:** Subterfuge is not a separate "evil" faction or rigid dark-mirror rule. Laying traps, planting harvested mistlure fronds, forging wax seals, disrupting supply lines, or sabotaging a rival's wards are simply morally gray or justifiable tactics any frontier power may use outside direct assault.
+- **Pragmatic Subterfuge & Mist-Craft:** Subterfuge is not a separate "evil" faction or rigid dark-mirror rule. Laying traps, planting harvested mistlure fronds, forging wax seals, disrupting supply lines, or salting a rival's ember vents are morally gray, practical tactics any frontier settlement may employ (*Common Frontier* tools), while deeper mastery of fog-wards, smuggling flues, and threshold anomalies forms the respected frontier discipline of **Mistveil**—mysterious and elusive, never grimdark.
 
 ---
 
@@ -23,28 +24,37 @@ The title of the game defines the two opposing-yet-complementary forces that mak
 | Force | Core Nature | Narrative & Functional Role |
 | :--- | :--- | :--- |
 | **The Mist & Mist Tides** | Semi-natural manifestation of energy and matter | The shifting medium through which people and creatures cross into new frontiers; ebbs and flows reality and potential; consolidates into Living Ink. |
-| **Ink (*Living Ink*)** | **Ephemeral, manifested potential** | Condensed directly from the Mist. Fluid, creative, and transformative—once potential is manifested, it is spent and realized. Restless or unsealed ink can spill off parchment and take shape on its own. |
-| **Ember (*Ember Cores*)** | **Persistent energy, stability & shelter** | Permanence against the Mist's drift. Ember Cores provide a recurring, lasting source of energy that anchors roads, keeps hearths warm against the Long Frost, and stabilizes frontier settlements. |
+| **Ink (*Living Ink*)** | **Ephemeral, manifested potential** | Condensed directly from the Mist. Fluid, creative, and transformative—stored as charged reservoirs in inscribed folios, ward-stones, and brass orreries, or spent to rewrite oaths and manifest restless `inkwrought` forms that dissipate back into mist if left unfed. Never a generic fuel substitute for Ember. |
+| **Ember (*Ember Cores*)** | **Persistent energy, stability & shelter** | Permanence against the Mist's drift. Kindled anew each **Dawn** as a settlement's infrastructure deepens, Ember Cores provide recurring, lasting energy that anchors roads, powers districts and relics, and keeps **Home Hearths** burning against the Long Frost. |
+
+### The Rhythm of a Frontier Day (*Dawn, The Bell, and Dusk*)
+- **Dawn Kindling & Prosperity:** Each morning on the Rim, settlements stoke new Ember Cores, tend damaged masonry, and harvest civic **Prosperity** from standing districts—competing either to build a thriving, enduring frontier charter or to outlast and break aggressive rivals.
+- **Claiming the Bell:** At crossroads plazas like the Bell-Court, ringing the first watch-bell sets the pace of the coming day—a point of tactical pride between swift Wayfarer scouts, disciplined masons, and opportunistic smugglers.
+- **Dusk & Shifting Mist Tides:** As daylight fades, temporary wind-drafts and unanchored `inkwrought` conjurations unravel, and **Mist Tides** roll across the passes—altering crossings, awakening territorial wildlife, and testing which settlements built wisely.
 
 ### The Mystery of the Mist
-- **Shrouded by Design:** Ordinary settlers do not fully understand what the Mist is, why it surges, or what lies at its source. Artificers and scouts observe patterns and corollaries (tracking Mist Tides with Sun-Orreries and magnetic-true chronometers), while ancient or rare figures (such as Aurelia or Calder) hold deeper, more intimate knowledge.
+- **Shrouded by Design:** Ordinary settlers do not fully understand what the Mist is, why it surges, or what lies at its source. Artificers and scouts observe patterns and corollaries (tracking Mist Tides with Sun-Orreries and magnetic-true chronometers), while ancient or rare figures (such as Aurelia, Calder, or The Pale Cartographer) hold deeper, more intimate knowledge.
 - **Folkloric Texture:** Different settlements and cultures carry their own local or mystical nicknames and superstitions for the Mist. Use these sparingly as flavorful character texture rather than heavy exposition; **the Mist** and **Mist Tides** remain the primary shared terms.
 
 ---
 
 ## 3. Frontier Geography (Fluid & Player-Built)
 
-*Ink & Ember* intentionally avoids a rigid, fully mapped continent. In gameplay, players choose a Hero and **build their own settlements, districts, and landmarks** on the frontier.
+*Ink & Ember* intentionally avoids a rigid, fully mapped continent. In gameplay and story, communities gather around a **Protagonist** and a **Home Hearth**, building their own evolving settlements across frontier plots.
 
+- **Home Hearths, Havens & Evolving Districts:** Every settlement is anchored by a central **Home Hearth**—its literal and cultural heart—alongside a **Haven** from which its Protagonist coordinates early growth before stepping personally onto the frontier when stakes escalate. Settlements begin as modest **Foundations** (timber palisades, cliffside glider-spars, open-pit slag kilns, winter-clover terraces, fog-bell wayposts, small scriptoriums) and **Overbuild** those early footprints into grand citadels, blast-kilns, illuminated script-vaults, and ancient seed-groves. Should a settlement's Home Hearth be battered to collapse, raiders claim **Siege Spoils** from its fallen stores.
 - **Thresholds & Shifting Crossroads:** Settled hearth-lands give way outward toward the Rim and the Mist-Wall. Crossing a Mist threshold does not obey static compass geometry—shifting tides open temporary passes to newly surfaced valleys, forgotten ruins, or rival sister-cities (which is why Sora's self-redrawing sun-ink maps are prized).
 - **No Single Permanent Capital:** Locations established in *Set 01: First Pour* are narrative touchpoints, not a sole mandatory hub.
 
-### Open Anchor Touchpoints (Expandable Jumping-Off Points)
-- **The Hearth-Keep & The Crossroads Bell-Court** *(Set 01 Canon)*: A warm crossroads tavern-sanctuary and terraced guild plaza at a frontier Rim—home to Tomas and the Five Circles introduced in Set 01.
-- **The Ashen Saltflats** *(Set 01 Canon)*: A harsh dry-season frontier crossing navigated by veteran trailblazers like Rook.
-- **Sun-Spire Crossing** *(Set 01 Canon)*: A mythical pass beyond the clouds where Sora's mentor vanished.
-- **Kilnspire** *(Placeholder Anchor — Expandable)*: A sketched rival sister-city beyond the Mist-Wall built around aggressive industrial Ember Core extraction and towering brass kilns (*Irontown* foil to the Hearth-Keep).
-- **The Salt-Rim Drift Markets** *(Placeholder Anchor — Expandable)*: Shifting frontier trade camps that pop up wherever a Mist crossing stabilizes, drawing freebooters, beast-tamers, and non-human travelers from beyond the Rim.
+### Open Anchor Touchpoints & Iconic Home Hearths (Expandable Jumping-Off Points)
+- **The Hearth-Keep & The Crossroads Bell-Court** *(Set 01 Canon · `Bastion` Hearth Anchor)*: A warm crossroads tavern-sanctuary and terraced guild plaza at a frontier Rim—home to Tomas and the Five Circles introduced in Set 01.
+- **The Ashen Saltflats** *(Set 01 Canon)*: A harsh dry-season frontier crossing navigated by veteran trailblazers like Rook and patrolled by burrowing `tidebeasts`.
+- **Sun-Spire Crossing & Sun-Spire Aerie** *(Set 01 Canon · `Horizon` Hearth Anchor)*: High cliffside glider launches and mythical passes above the cloud-sea where Sora's mentor vanished and Wayfarers catch thermal corridors.
+- **Kilnspire & The Crucible-Heart** *(Set 02 Canon · `Crucible` Hearth Anchor)*: An ambitious industrial sister-city beyond the Mist-Wall built around aggressive Ember Core extraction, Cinderkin factor-guilds, and towering brass blast-kilns (*Irontown* foil to the Hearth-Keep).
+- **The Salt-Rim Drift Markets** *(Set 02 Canon)*: Collapsible frontier trade camps lashed to iron stakes that pop up wherever a Mist crossing stabilizes, drawing freebooters, Shellfolk brokers, and travelers from beyond the Rim.
+- **Loom-Hall of Living Words** *(`Folio` Hearth Anchor)*: Vaulted scriptorium-sanctuaries where Silkmothfolk and guild scribes suspend calligraphy scrolls and brass sun-orreries over salt-sealed ink basins.
+- **Hollow of the Elder Cedar** *(`Wilds` Hearth Anchor)*: Frost-defying living groves where Barkfolk elders and Sun-Garden herbalists graft winter-clover and ancient roots into raw mountain stone.
+- **Shrouded Lantern Sanctum** *(`Mistveil` Hearth Anchor)*: Mist-veiled wayhouses and hidden border-shrines lit by calibrated lure-lanterns, frequented by Crowfolk couriers, smugglers, and threshold watchers.
 
 ---
 
@@ -71,6 +81,27 @@ Frontier clashes are asymmetric by design—ranging from two fledgling towns rac
 4. **The Wild & Unbound**
    - **Philosophy:** Territorial sovereignty, untamed potential, and ancient balance.
    - **Role:** Frontier beasts, escaped craft-magic manifestations, and awakened Old-World spirits that push back against encroachment, extraction, and broken oaths.
+
+### The Six Frontier Domains (*Philosophies of Thriving on the Rim*)
+
+While Guild Circles, sister-cities, and species describe *who* someone is on the frontier, the **Six Frontier Domains** describe *how a settlement shapes, endures, and contends with the Rim*. Any people or guild artisan may lean into different Domains depending on the **Protagonist** leading their expedition and the **Home Hearth** around which they gather:
+
+| Domain | Core Ethos | Exemplar Protagonist & Home Hearth | Cultural & Narrative Expression |
+| :--- | :--- | :--- | :--- |
+| **Bastion** | Intentional civics, masonry, hospitality & communal wards | **Tomas, Keeper of the Hearth-Keep** · *The Hearth-Keep* | Master stonework, terraced public plazas, bell-towers, stubborn sanctuary walls, and binding civic charters built to outlast storms and sieges alike. |
+| **Crucible** | Heat, extraction, forging & relentless industrial momentum | **Kethra, Kilnspire Factor** · *Kilnspire Crucible-Heart* | High-temperature smelters, overworked slag-kilns, heavy brass-and-iron relics, `emberbound` furnace spirits, and bold structural Overbuilding at any cost. |
+| **Folio** | Living Ink, memory, chronometry & unwriting | **Nimu, Ink-Touched Moth-Singer** · *Loom-Hall of Living Words* | Illuminated scriptoria, precision optics and sun-orreries, charged reservoirs of Living Ink, spoken margin-notes that unmake active oaths, and `inkwrought` manifestations. |
+| **Horizon** | Windcraft, discovery, trade & daring initiative | **Solenne, Wind-Rider of the Mist-Wall** · *Sun-Spire Aerie* | Cliffside glider-spars, thermal sky-lanes, Crowfolk and Wayfarer scouts, collapsible drift-markets, and ringing the dawn bell before a rival's ink dries. |
+| **Wilds** | Ecological reciprocity, rootcraft & ancient balance | **Orrin of the Ash-Boughs** · *Hollow of the Elder Cedar* | Frost-hardy alpine herbcraft, living root-bastions, bonded `tidebeasts`, and colossal Old-World `Wardens` that answer reckless strip-mining like a landslide. |
+| **Mistveil** | Mist-craft, hidden wards, lures & threshold mystery | **The Pale Cartographer** · *Shrouded Lantern Sanctum* | Moving *with* the fog rather than fighting it—calibrated ward-traps, smuggling flues, bog `mistlures`, localized Long Frost remnants, and serene Old-World `Threshold Spirits` around whom seekers and border-folk gather. |
+| **Common Frontier** *(Neutral)* | Everyday crossroads grit & pragmatic subterfuge | *Universal across all settlements* | Shared frontier lifeblood—caravan guards, pack-runners, waystation posts, and morally gray survival tactics (`Salt the Ember Core`, `Counterfeit Wax & Mistlure`). |
+
+#### Nuance Across Shared Domains (*Four Flagship Settlement Cultures*)
+Pairing a Protagonist's Domain with a secondary Home Hearth Domain shifts how that Domain manifests in daily life:
+- **Solenne's *Skyward Charter* (`Horizon + Bastion`):** `Bastion` expresses outward-facing **beacon watchtowers, glider docks, and open road-charters** supporting airborne trailblazers.
+- **Nimu's *Living Folio & Sanctuary Archive* (`Folio + Bastion`):** The same `Bastion` masonry turns inward into **quiet vaulted script-colonnades, Shellfolk archives, and oath-chiseled sanctuary stone** shielding Living Ink scholars.
+- **Kethra's *Smelter & Cinder-Veil* (`Crucible + Mistveil`):** `Mistveil` takes the shape of **soot-cloaked industrial saboteurs, flue-nesting `ashsprites`, and black-glass smuggling dens** clearing the way for Kilnspire's furnaces.
+- **Orrin's *Bough & Fog-Bound Wilds* (`Wilds + Mistveil`):** That same `Mistveil` fog becomes **natural bog `mistlures`, mire-lantern shrines, and frost-bell `remnants` (`Vaelor`)** shrouding untouched cedar groves from industrial trespassers.
 
 ---
 
@@ -128,17 +159,17 @@ Building directly on *First Pour*'s cliffhangers (Solenne & Kestrel's sealed bra
 | ID | Card Name | Type & Faction | Art Lane | Core Hook & Flavor |
 | :--- | :--- | :--- | :---: | :--- |
 | `031` | **Vessil, Salt-Glass Broker** | Hero · Shellfolk Artificer (*Brass & Optics*) | `Prefix A1` (`1:1`) | Anchors a persistent Ember beacon while trading spent Ink for cross-faction utility. *"A Mist tide does not care whose banner flies over the crossing. Pay in clean brass, and I will tell you which hour the road holds."* |
-| `032` | **Orrin of the Ash-Boughs** | Hero · Barkfolk Herbalist (*Sun-Garden Herbalists*) | `Prefix A2` (`3:4`) / `A1` | Converts spent Ink into permanent Ember district growth and shields landmarks from frost or sabotage. *"Humans plant stakes and call it a border. I plant winter-clover and ask the mountain if we may stay."* |
-| `033` | **Kethra, Kilnspire Factor** | Hero · Cinderkin Reclaimer (*Kilnspire*) | `Prefix A1` (`1:1`) | Overclocks Ember extraction for rapid city-building while risking Wild retaliation. *"Keep your polite little hearth-songs. When the Long Frost returns, only the cities that dared to dig deep will still be breathing."* |
-| `034` | **Sable-Wing Yaro** | Hero · Crowfolk Wayfarer (*Freebooters & Beast-Tamers*) | `Prefix A1` (`1:1`) | Charts shifting Mist thresholds early and redirects enemy raids via pragmatic subterfuge. *"Guild scouts wait for a clean map. By the time their ink dries, my crew has already crossed, traded, and vanished."* |
-| `035` | **Nimu, Ink-Touched Moth-Singer** | Hero · Silkmothfolk Scribe (*Ink & Folio*) | `Prefix A2` (`3:4`) | Amplifies ephemeral Ink spells and "unwrites" a rival's active charter, ward, or temporary buff. *"Nothing written in Living Ink is meant to stay still. Speak the margin-note aloud, and even a stone oath remembers how to fly."* |
+| `032` | **Orrin of the Ash-Boughs** | Hero · Barkfolk Herbalist (*`Wilds` Protagonist · Sun-Garden Herbalists*) | `Prefix A2` (`3:4`) / `A1` | Cultivates resilient frontier groves, mends allies, and shields landmarks from frost or sabotage. *"Humans plant stakes and call it a border. I plant winter-clover and ask the mountain if we may stay."* |
+| `033` | **Kethra, Kilnspire Factor** | Hero · Cinderkin Reclaimer (*`Crucible` Protagonist · Kilnspire*) | `Prefix A1` (`1:1`) | Overclocks Ember extraction and violent district Overbuilding for rapid siege pressure while risking Wild retaliation. *"Keep your polite little hearth-songs. When the Long Frost returns, only the cities that dared to dig deep will still be breathing."* |
+| `034` | **Sable-Wing Yaro** | Hero · Crowfolk Wayfarer (*`Horizon` · Freebooters & Beast-Tamers*) | `Prefix A1` (`1:1`) | Charts shifting Mist thresholds early and disables rival guards via airborne speed and pragmatic subterfuge. *"Guild scouts wait for a clean map. By the time their ink dries, my crew has already crossed, traded, and vanished."* |
+| `035` | **Nimu, Ink-Touched Moth-Singer** | Hero · Silkmothfolk Scribe (*`Folio` Protagonist · Ink & Folio*) | `Prefix A2` (`3:4`) | Accumulates Living Ink charges and "unwrites" a rival's active charter, ward, or temporary buff. *"Nothing written in Living Ink is meant to stay still. Speak the margin-note aloud, and even a stone oath remembers how to fly."* |
 | `036` | **Saltflat Tidebeast** | Creature · Tidebeast (*Tier 1 — Wild*) | `Prefix A1` (`1:1`) | Colossal territorial bruiser that crushes unprotected outposts whenever a Mist Tide shifts. *"If the salt-crust begins to hum under your boots, drop the lantern and run uphill—something older than the road is swimming beneath you."* |
 | `037` | **Gorge Driftkin** | Creature · Driftkin (*Tier 1 — Wild*) | `Prefix A1` (`1:1`) | Six-winged canyon glider that ambushes airborne scouts or raids lightly defended caravans. *"They do not flap so much as lean into the Mist's breath—silent until their claws rake the canvas of your glider."* |
 | `038` | **Lanternjaw Mistlure** | Creature · Mistlure (*Tier 1 — Wild*) | `Prefix A1` (`1:1`) | Bog-and-pass ambush predator whose throat-bulb mimics a guild hearth-lantern to bait overextended foes. *"Count the lanterns along the Rim-road. If there is one more tonight than there was at sunset, do not step off the cobbles."* |
 | `039` | **Unbound Inkwrought** | Creature · Inkwrought (*Tier 2 — Unbound Craft*) | `Prefix A2` (`3:4`) | High-impact ephemeral beast spilled from an unsealed treaty-folio; strikes hard, then dissipates unless fed parchment. *"The apprentice forgot the salt-ring around the drying desk. By midnight, the border treaty had grown antlers and kicked the door off its hinges."* |
 | `040` | **Glasskiln Emberbound** | Creature · Emberbound (*Tier 2 — Unbound Craft*) | `Prefix A1` (`1:1`) | Tall, heron-like blown-glass-and-ember spirit born from an unattended sun-lens furnace; radiates searing heat that warps enemy wards and shatters brittle ink-constructs on contact. *"Leave a glass-kiln unbanked past midnight and the molten amber forgets the mold—stepping down off the blowpipe on three slender, glowing legs."* |
 | `041` | **Chimney Ashsprites** | Creature · Ashsprite (*Tier 2 — Unbound Craft*) | `Prefix A1` (`1:1`) | Mischievous flue-nesting ember-wisps that pilfer small Ink reserves and chip away at unguarded hearth-wards. *"Leave a pinch of dried sage on the mantle and they will keep your flue clean all winter. Forget twice, and they will eat your ledgers."* |
-| `042` | **The Pale Cartographer** | Mythic Spirit · Threshold Spirit (*Tier 3 — Old-World*) | `Prefix A2` (`3:4`) | Serene, faceless figure of silver Mist and gold latitude-rings that relocates frontier landmarks and opens unblockable crossings. *"Where its hem brushes raw grass, cobblestones from a vanished century rise for ten heartbeats—and then sink back beneath the dew."* |
+| `042` | **The Pale Cartographer** | Mythic Spirit · Threshold Spirit (*`Mistveil` Protagonist · Tier 3 — Old-World*) | `Prefix A2` (`3:4`) | Serene, faceless figure of silver Mist and gold latitude-rings around whom mist-veiled seekers gather; peers through hidden wards, shifts damage across frontier landmarks, and opens unblockable crossings. *"Where its hem brushes raw grass, cobblestones from a vanished century rise for ten heartbeats—and then sink back beneath the dew."* |
 | `043` | **Vaelor, Frost-Bell Remnant** | Mythic Spirit · Remnant (*Tier 3 — Old-World*) | `Prefix A2` (`3:4`) | Ancient elk-skulled cathedral-sized spirit draped in frosted bronze bells; freezes over-extracted Ember engines in a localized Long Frost. *"The miners laughed when the first bell tolled in the fog. By the third ring, the smelter-rivers had frozen mid-pour."* |
 | `044` | **Hearthroot Warden** | Mythic Spirit · Warden (*Tier 3 — Old-World*) | `Prefix A1` (`1:1`) / `A2` | Colossal mossy stone-and-antler valley guardian cradling pale jade Mist; shields unspoiled zones and punishes landmark strippers. *"It bore no malice toward the timber-cutters, any more than a landslide bears malice toward a fence."* |
 | `045` | **Kilnspire Smelter-Terrace** | Landmark · Industrial District (*Kilnspire*) | `Prefix A1` (`1:1`) | High-yield persistent Ember engine that fuels rapid expansion while raising Wild hostility. *"Hearth-Keep warms a tavern. Kilnspire warms a hundred thousand souls—and asks the mountain to pay the difference."* |
@@ -165,6 +196,6 @@ Building directly on *First Pour*'s cliffhangers (Solenne & Kestrel's sealed bra
 
 | # | Card Name | Type & Circle | Art Lanes | Narrative Role & Flavor Text |
 | :--- | :--- | :--- | :--- | :--- |
-| `030` *(Hero)* | **Solenne & Kestrel, First Beyond the Rim** | Mythic Hero · Wayfarer | Hero Portrait (`3:4`, `_hero.png`) | Monumental duo chase portrait capturing the iconic lead pair shoulder-to-wing as the Mist-Wall parts behind them. *"The world didn't end at the fog line. It was just waiting for someone to glide across."* |
-| `051` | **Solenne, Wind-Rider of the Mist-Wall** | Mythic Hero · Wayfarer *(Essence 4)* | `Prefix A1` (`1:1`) + Hero Portrait (`3:4`, `_hero.png`) | Standalone trailblazer spotlight—spends ephemeral Living Ink wind-drafts to chart shifting thresholds, bypass rival wards, and anchor new player-built outposts beyond the Rim. *"A map only tells you where yesterday's tide stood. Step into the updraft, and the horizon writes itself."* |
-| `052` | **Kestrel, Sun-Hawk of the Rim** | Mythic Companion · Wayfarer *(Essence 3)* | `Prefix A1` (`1:1`) + Hero Portrait (`3:4`, `_hero.png`) | Standalone frontier legend—the living compass who reads thermal corridors through Mist Tides before brass instruments can, spots `mistlures` and gorge ambushes from above, and carries urgent dispatches back to the Bell-Court. *"Compass needles spin madly in a Mist Tide. Kestrel simply banks into the sun-break and expects you to keep up."* |
+| `030` *(Hero)* | **Solenne & Kestrel, First Beyond the Rim** | Mythic Hero · Wayfarer (*`Horizon` · Beyond-the-Rim Booster Chase*) | Hero Portrait (`3:4`, `_hero.png`) | Monumental duo chase portrait capturing the iconic lead pair shoulder-to-wing as the Mist-Wall parts behind them. *"The world didn't end at the fog line. It was just waiting for someone to glide across."* |
+| `051` | **Solenne, Wind-Rider of the Mist-Wall** | Mythic Hero · Wayfarer (*`Horizon` Protagonist · Ember 4*) | `Prefix A1` (`1:1`) + Hero Portrait (`3:4`, `_hero.png`) | Flagship `Horizon` Protagonist—rides thermal updrafts over ground stalls, seizes Bell-Court initiative, and anchors airborne expeditions beyond the Rim. *"A map only tells you where yesterday's tide stood. Step into the updraft, and the horizon writes itself."* |
+| `052` | **Kestrel, Sun-Hawk of the Rim** | Mythic Companion · Wayfarer (*`Horizon` · Ember 3*) | `Prefix A1` (`1:1`) + Hero Portrait (`3:4`, `_hero.png`) | Standalone frontier legend—the living compass who reads thermal corridors through Mist Tides before brass instruments can, spots hidden `[Ward]` traps and gorge ambushes from above, and carries urgent dispatches back to the Bell-Court. *"Compass needles spin madly in a Mist Tide. Kestrel simply banks into the sun-break and expects you to keep up."* |
